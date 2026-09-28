@@ -21,11 +21,44 @@ if (-not $SkipBackend) {
   sam build
   if ($LASTEXITCODE -ne 0) { throw "sam build failed" }
 
+  # NoEcho parameters (secrets) are deliberately left out of samconfig.toml, which is committed
+  # to git - sam never reads .env/env.json on its own, so pull them from .env here and pass them
+  # explicitly. We only override the values .env actually owns (Airtable base/table/key, Discord
+  # webhook) and deliberately leave BedrockModelId/DomainName/WwwDomainName out of the override
+  # string entirely - CloudFormation keeps a stack's previous value for any parameter that isn't
+  # explicitly passed, so those stay whatever samconfig.toml's last guided deploy set them to.
+  # (Earlier versions of this script tried to scrape samconfig.toml's parameter_overrides string
+  # to preserve those three, but that string stores each value backslash-quote-escaped for TOML,
+  # e.g. AirtableBaseId=\"...\", and a naive regex split on that garbled the values - notably
+  # feeding "AirtableApiKey=..." into AirtableBaseId. Don't reintroduce that.)
+  $envFile = Join-Path $root ".env"
+  if (-not (Test-Path $envFile)) { throw "Missing .env - needed for Airtable/Discord config" }
+  $envVars = @{}
+  Get-Content $envFile | ForEach-Object {
+    if ($_ -match '^\s*([A-Z_][A-Z0-9_]*)\s*=\s*"?([^"]*)"?\s*$') {
+      $envVars[$Matches[1]] = $Matches[2]
+    }
+  }
+  foreach ($key in 'AIRTABLE_API_KEY', 'AIRTABLE_AUTOWORK_BASE_ID', 'AIRTABLE_AUTOWORK_TABLE_ID') {
+    if (-not $envVars.ContainsKey($key) -or -not $envVars[$key]) { throw "$key missing/empty in .env" }
+  }
+
+  $overrides = @(
+    "AirtableApiKey=`"$($envVars['AIRTABLE_API_KEY'])`""
+    "AirtableBaseId=`"$($envVars['AIRTABLE_AUTOWORK_BASE_ID'])`""
+    "AirtableTableId=`"$($envVars['AIRTABLE_AUTOWORK_TABLE_ID'])`""
+  )
+  if ($envVars.ContainsKey('DISCORD_WEBHOOK_URL') -and $envVars['DISCORD_WEBHOOK_URL']) {
+    $overrides += "DiscordWebhookUrl=`"$($envVars['DISCORD_WEBHOOK_URL'])`""
+  } else {
+    Write-Host "  (DISCORD_WEBHOOK_URL not set in .env - job notifications will be disabled)" -ForegroundColor Yellow
+  }
+
   Write-Host "==> sam deploy" -ForegroundColor Cyan
   # --no-fail-on-empty-changeset: sam deploy otherwise exits non-zero when there's nothing new
   # to deploy at the infrastructure level, which would wrongly abort this script before it ever
   # gets to building/uploading the frontend (a legitimate, common case for a frontend-only change).
-  sam deploy --no-fail-on-empty-changeset
+  sam deploy --no-fail-on-empty-changeset --parameter-overrides ($overrides -join ' ')
   if ($LASTEXITCODE -ne 0) { throw "sam deploy failed" }
 }
 

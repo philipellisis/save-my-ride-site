@@ -80,6 +80,7 @@ export interface CreateWorkFields {
   QuotedHours: number;
   QuotedParts: number;
   QuotedAmount: number;
+  ShopFee: boolean;
   State: 'Pending';
   Notes: string;
 }

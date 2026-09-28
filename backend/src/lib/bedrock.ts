@@ -32,8 +32,10 @@ export interface EstimateInput {
   year: number;
   make: string;
   model: string;
-  repairLabel: string;
-  baselineHours: number;
+  /** One entry per selected service, with the shop's typical labor hours for that job on its own. */
+  repairs: Array<{ label: string; baselineHours: number }>;
+  /** True when the customer picked "not sure" and described the work themselves (no catalog repair). */
+  isFreeform: boolean;
   freeformDescription?: string;
   shopRatePerHour: number;
 }
@@ -53,9 +55,17 @@ export async function getAiRepairEstimate(input: EstimateInput): Promise<RawRepa
   if (!modelId) throw new Error('Missing BEDROCK_MODEL_ID env var');
 
   const vehicleDesc = `${input.year} ${input.make} ${input.model}`;
-  const repairDesc = input.freeformDescription
-    ? `Customer's own description of the requested work: "${input.freeformDescription}"`
-    : `Requested repair: ${input.repairLabel} (typical shop baseline: ${input.baselineHours} labor hours)`;
+  const details = input.freeformDescription?.trim();
+  const jobList = input.repairs
+    .map((r) => `- ${r.label} (typical shop baseline: ${r.baselineHours} labor hours on its own)`)
+    .join('\n');
+  const multiple = input.repairs.length > 1;
+  const requested = multiple
+    ? `Requested repairs (all done in one visit; account for overlapping labor such as shared disassembly rather than just adding each job's hours together):\n${jobList}`
+    : `Requested repair:\n${jobList}`;
+  const repairDesc = input.isFreeform
+    ? `Customer's own description of the requested work: "${details}"`
+    : requested + (details ? `\nAdditional details from the customer: "${details}"` : '');
 
   const basePrompt =
     'You are a service advisor assistant for Save My Ride, an auto repair shop in Willoughby, Ohio. ' +
@@ -63,7 +73,7 @@ export async function getAiRepairEstimate(input: EstimateInput): Promise<RawRepa
     'realistic labor hours and a typical parts cost range for that specific vehicle, considering its age, make, and model. ' +
     'Be conservative and realistic — do not lowball.';
 
-  const userPrompt = `Vehicle: ${vehicleDesc}\n${repairDesc}\n\nEstimate the labor hours and parts cost range for this job.`;
+  const userPrompt = `Vehicle: ${vehicleDesc}\n${repairDesc}\n\nEstimate the TOTAL labor hours and TOTAL parts cost range for everything requested.`;
 
   const messages: Message[] = [{ role: 'user', content: [{ text: userPrompt }] }];
 

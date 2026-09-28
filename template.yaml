@@ -21,6 +21,11 @@ Parameters:
       update this default (or pass --parameter-overrides BedrockModelId=... to sam deploy, or
       BEDROCK_MODEL_ID in .env for local dev) without touching any code. Verify the exact id and
       that model access is enabled in the Bedrock console before deploying.
+  DiscordWebhookUrl:
+    Type: String
+    NoEcho: true
+    Default: ''
+    Description: Discord channel webhook URL for new-booking notifications. Leave empty to disable.
   DomainName:
     Type: String
     Default: save-my-ride.com
@@ -173,6 +178,9 @@ Resources:
     Properties:
       CodeUri: backend/
       Handler: create-booking.handler
+      Environment:
+        Variables:
+          DISCORD_WEBHOOK_URL: !Ref DiscordWebhookUrl
       Policies:
         - DynamoDBCrudPolicy:
             TableName: !Ref AppointmentsTable

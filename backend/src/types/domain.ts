@@ -1,6 +1,9 @@
 export interface RepairCatalogEntry {
   key: string;
   label: string;
+  categories: Array<'maintenance' | 'repair'>;
+  /** Whether the shop's flat fee applies (everything except oil changes). Airtable's ShopFee is a checkbox. */
+  shopFee: boolean;
   baselineHours: number;
   defaultPartsCostLow: number;
   defaultPartsCostHigh: number;
@@ -33,6 +36,8 @@ export interface BusinessHours {
   daysOpen: number[]; // 0=Sunday .. 6=Saturday
   openHour: number; // 24h local, e.g. 9
   closeHour: number; // 24h local, e.g. 17
+  /** Minimum lead time before a slot is bookable, e.g. 24 to block same-day scheduling. */
+  minLeadHours: number;
 }
 
 export interface ScheduleResponse {
@@ -55,7 +60,7 @@ export interface EstimateRequestBody {
   year: number;
   make: string;
   model: string;
-  repairKey: string;
+  repairKeys: string[];
   freeformDescription?: string;
 }
 
@@ -66,7 +71,7 @@ export interface BookingRequestBody {
   year: number;
   make: string;
   model: string;
-  repairKey: string;
+  repairKeys: string[];
   freeformDescription?: string;
   scheduledWorkDate: string; // ISO 8601 start time
   estimate: RepairEstimate;

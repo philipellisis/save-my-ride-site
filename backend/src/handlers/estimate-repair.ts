@@ -1,11 +1,14 @@
 import type { APIGatewayProxyEventV2, APIGatewayProxyHandlerV2 } from 'aws-lambda';
 import { getAiRepairEstimate } from '../lib/bedrock';
-import { findRepair, repairCatalog } from '../lib/repair-catalog';
+import { repairCatalog, resolveRepairs } from '../lib/repair-catalog';
 import { computeEstimate, fallbackEstimate } from '../lib/estimate-math';
-import { getCachedQuote, saveQuote } from '../lib/quote-cache';
+import { getCachedQuote, saveQuote, type QuoteCacheKey } from '../lib/quote-cache';
 import { isWithinAiRateLimit } from '../lib/rate-limiter';
 import { isPreflight, jsonResponse, preflightResponse } from '../lib/http';
 import type { EstimateRequestBody, RawRepairEstimate, RepairCatalogEntry } from '../types/domain';
+
+const MAX_DETAILS_LENGTH = 500;
+const MAX_REPAIRS_PER_QUOTE = 15;
 
 export const handler: APIGatewayProxyHandlerV2 = async (event) => {
   if (isPreflight(event)) return preflightResponse(event);
@@ -13,27 +16,37 @@ export const handler: APIGatewayProxyHandlerV2 = async (event) => {
   try {
     const body = JSON.parse(event.body ?? '{}') as Partial<EstimateRequestBody>;
 
-    if (!body.year || !body.make || !body.model || !body.repairKey) {
-      return badRequest(event, 'year, make, model, and repairKey are required');
+    if (!body.year || !body.make || !body.model || !Array.isArray(body.repairKeys) || body.repairKeys.length === 0) {
+      return badRequest(event, 'year, make, model, and at least one repairKeys entry are required');
+    }
+    if (body.repairKeys.length > MAX_REPAIRS_PER_QUOTE) {
+      return badRequest(event, `No more than ${MAX_REPAIRS_PER_QUOTE} services can be quoted at once`);
     }
 
-    const repair = findRepair(body.repairKey);
-    if (!repair) {
-      return badRequest(event, `Unknown repairKey: ${body.repairKey}`);
+    const repairKeys = [...new Set(body.repairKeys)];
+    const resolved = resolveRepairs(repairKeys);
+    if ('unknownKey' in resolved) {
+      return badRequest(event, `Unknown repair: ${resolved.unknownKey}`);
     }
-    if (repair.key === 'other' && !body.freeformDescription?.trim()) {
-      return badRequest(event, 'freeformDescription is required when repairKey is "other"');
+    const { repairs } = resolved;
+
+    const details = body.freeformDescription?.trim() || undefined;
+    if (repairKeys.includes('other') && !details) {
+      return badRequest(event, 'A description is required when the repair is "other"');
+    }
+    if ((details?.length ?? 0) > MAX_DETAILS_LENGTH) {
+      return badRequest(event, `Description must be ${MAX_DETAILS_LENGTH} characters or fewer`);
     }
 
-    const quoteKey = {
+    const quoteKey: QuoteCacheKey = {
       year: body.year,
       make: body.make,
       model: body.model,
-      repairKey: body.repairKey,
-      freeformDescription: body.freeformDescription,
+      repairKeys,
+      freeformDescription: details,
     };
 
-    const raw = await getRawEstimate(quoteKey, repair);
+    const raw = await getRawEstimate(quoteKey, repairs);
     const estimate = computeEstimate(raw, repairCatalog.shopRatePerHour);
 
     return jsonResponse(event, 200, estimate);
@@ -43,16 +56,7 @@ export const handler: APIGatewayProxyHandlerV2 = async (event) => {
   }
 };
 
-async function getRawEstimate(
-  quoteKey: {
-    year: number;
-    make: string;
-    model: string;
-    repairKey: string;
-    freeformDescription?: string;
-  },
-  repair: RepairCatalogEntry
-): Promise<RawRepairEstimate> {
+async function getRawEstimate(quoteKey: QuoteCacheKey, repairs: RepairCatalogEntry[]): Promise<RawRepairEstimate> {
   const cached = await getCachedQuote(quoteKey);
   if (cached) {
     return cached;
@@ -63,21 +67,21 @@ async function getRawEstimate(
   const withinBudget = await isWithinAiRateLimit();
   if (!withinBudget) {
     console.warn('Hourly AI rate limit reached, using standard shop pricing instead');
-    raw = fallbackEstimate(repair);
+    raw = fallbackEstimate(repairs);
   } else {
     try {
       raw = await getAiRepairEstimate({
         year: quoteKey.year,
         make: quoteKey.make,
         model: quoteKey.model,
-        repairLabel: repair.label,
-        baselineHours: repair.baselineHours,
+        repairs: repairs.map((r) => ({ label: r.label, baselineHours: r.baselineHours })),
+        isFreeform: quoteKey.repairKeys.includes('other'),
         freeformDescription: quoteKey.freeformDescription,
         shopRatePerHour: repairCatalog.shopRatePerHour,
       });
     } catch (err) {
       console.error('Bedrock estimate failed, using standard shop pricing instead', err);
-      raw = fallbackEstimate(repair);
+      raw = fallbackEstimate(repairs);
     }
   }
 

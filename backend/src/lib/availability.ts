@@ -5,6 +5,9 @@ export const DEFAULT_BUSINESS_HOURS: BusinessHours = {
   daysOpen: [1, 2, 3, 4, 5], // Mon-Fri
   openHour: 9,
   closeHour: 17,
+  // Blocks same-day scheduling — gives the shop time to plan/order parts instead of a customer
+  // booking a slot that starts an hour from now.
+  minLeadHours: 24,
 };
 
 /**

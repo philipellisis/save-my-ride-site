@@ -1,7 +1,10 @@
+export type WorkCategory = 'maintenance' | 'repair' | 'unsure';
+
 export interface RepairCatalogEntry {
   key: string;
   label: string;
-  baselineHours: number | null;
+  categories: Array<'maintenance' | 'repair'>;
+  baselineHours: number;
 }
 
 export interface RepairCatalog {
@@ -20,6 +23,8 @@ export interface BusinessHours {
   daysOpen: number[];
   openHour: number;
   closeHour: number;
+  /** Minimum lead time before a slot is bookable, e.g. 24 to block same-day scheduling. */
+  minLeadHours: number;
 }
 
 export interface ScheduleResponse {
@@ -42,7 +47,7 @@ export interface EstimateRequest {
   year: number;
   make: string;
   model: string;
-  repairKey: string;
+  repairKeys: string[];
   freeformDescription?: string;
 }
 
@@ -53,7 +58,7 @@ export interface BookingRequest {
   year: number;
   make: string;
   model: string;
-  repairKey: string;
+  repairKeys: string[];
   freeformDescription?: string;
   scheduledWorkDate: string;
   estimate: RepairEstimate;

@@ -19,15 +19,16 @@ export function computeEstimate(raw: RawRepairEstimate, shopRatePerHour: number)
   };
 }
 
-/** Used when Bedrock is unavailable or the hourly AI call budget is used up — a straightforward
- * quote from the shop's own standard baseline numbers instead of an AI-generated one. */
-export function fallbackEstimate(repair: RepairCatalogEntry): RawRepairEstimate {
+/** Used when Bedrock is unavailable or the hourly AI call budget is used up: a straightforward
+ * quote from the shop's own standard baseline numbers (summed across everything selected)
+ * instead of an AI-generated one. */
+export function fallbackEstimate(repairs: RepairCatalogEntry[]): RawRepairEstimate {
   return {
-    estimatedHours: repair.baselineHours,
-    partsCostLow: repair.defaultPartsCostLow,
-    partsCostHigh: repair.defaultPartsCostHigh,
+    estimatedHours: round2(repairs.reduce((sum, r) => sum + r.baselineHours, 0)),
+    partsCostLow: repairs.reduce((sum, r) => sum + r.defaultPartsCostLow, 0),
+    partsCostHigh: repairs.reduce((sum, r) => sum + r.defaultPartsCostHigh, 0),
     explanation:
-      'This estimate uses our standard shop pricing for this type of job. Final pricing will be confirmed at the shop.',
+      'This estimate uses our standard shop pricing for the work you selected. Final pricing will be confirmed at the shop.',
   };
 }
 

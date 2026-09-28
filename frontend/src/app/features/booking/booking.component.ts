@@ -5,9 +5,16 @@ import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ApiService } from '../../core/api.service';
 import { RepairCatalogService } from '../../core/repair-catalog.service';
 import { generateSlots } from '../../core/slot-generator';
-import type { RepairCatalog, RepairEstimate, ScheduleResponse, TimeSlot } from '../../core/models';
+import type {
+  RepairCatalog,
+  RepairCatalogEntry,
+  RepairEstimate,
+  ScheduleResponse,
+  TimeSlot,
+  WorkCategory,
+} from '../../core/models';
 
-type Step = 'vehicle' | 'estimate' | 'time' | 'contact' | 'success';
+type Step = 'category' | 'vehicle' | 'estimate' | 'time' | 'contact' | 'success';
 
 export const COMMON_MAKES = [
   'Toyota', 'Honda', 'Ford', 'Chevrolet', 'Nissan', 'Jeep', 'Ram', 'GMC', 'Hyundai', 'Kia',
@@ -26,7 +33,8 @@ export class BookingComponent implements OnInit {
   private api = inject(ApiService);
   private catalogService = inject(RepairCatalogService);
 
-  readonly step = signal<Step>('vehicle');
+  readonly step = signal<Step>('category');
+  readonly category = signal<WorkCategory | null>(null);
   readonly errorMessage = signal<string | null>(null);
   readonly loading = signal(false);
 
@@ -35,6 +43,11 @@ export class BookingComponent implements OnInit {
   );
   readonly commonMakes = COMMON_MAKES;
   readonly catalog = signal<RepairCatalog | null>(null);
+  readonly visibleRepairs = computed<RepairCatalogEntry[]>(() => {
+    const category = this.category();
+    if (!category || category === 'unsure') return [];
+    return (this.catalog()?.repairs ?? []).filter((r) => r.categories.includes(category));
+  });
 
   readonly estimate = signal<RepairEstimate | null>(null);
   readonly schedule = signal<ScheduleResponse | null>(null);
@@ -60,8 +73,7 @@ export class BookingComponent implements OnInit {
     year: [new Date().getFullYear(), Validators.required],
     make: ['', Validators.required],
     model: ['', Validators.required],
-    repairKey: ['', Validators.required],
-    freeformDescription: [''],
+    freeformDescription: ['', Validators.maxLength(500)],
   });
 
   readonly contactForm = this.fb.nonNullable.group({
@@ -70,17 +82,44 @@ export class BookingComponent implements OnInit {
     customerAddress: [''],
   });
 
+  /** Services the customer ticked (keys, in catalog order); "not sure" sends the single "other" service. */
+  readonly selectedRepairKeys = signal<string[]>([]);
+  readonly selectedRepairLabels = computed<string[]>(() => {
+    const keys = new Set(this.selectedRepairKeys());
+    return (this.catalog()?.repairs ?? []).filter((r) => keys.has(r.key)).map((r) => r.label);
+  });
+
   get isOtherRepair(): boolean {
-    return this.vehicleForm.controls.repairKey.value === 'other';
+    return this.category() === 'unsure';
+  }
+
+  isSelected(key: string): boolean {
+    return this.selectedRepairKeys().includes(key);
+  }
+
+  toggleRepair(key: string): void {
+    this.selectedRepairKeys.update((keys) => (keys.includes(key) ? keys.filter((k) => k !== key) : [...keys, key]));
   }
 
   async ngOnInit(): Promise<void> {
     this.catalog.set(await this.catalogService.load());
   }
 
+  selectCategory(category: WorkCategory): void {
+    this.category.set(category);
+    // "Not sure" has no checklist: the customer's description is sent as the "other" repair.
+    this.selectedRepairKeys.set(category === 'unsure' ? ['other'] : []);
+    this.errorMessage.set(null);
+    this.step.set('vehicle');
+  }
+
   async submitVehicleStep(): Promise<void> {
     if (this.vehicleForm.invalid) {
       this.vehicleForm.markAllAsTouched();
+      return;
+    }
+    if (this.selectedRepairKeys().length === 0) {
+      this.errorMessage.set('Please select at least one service.');
       return;
     }
     if (this.isOtherRepair && !this.vehicleForm.controls.freeformDescription.value.trim()) {
@@ -91,12 +130,12 @@ export class BookingComponent implements OnInit {
     this.errorMessage.set(null);
     this.loading.set(true);
     try {
-      const { year, make, model, repairKey, freeformDescription } = this.vehicleForm.getRawValue();
+      const { year, make, model, freeformDescription } = this.vehicleForm.getRawValue();
       const estimate = await this.api.getEstimate({
         year,
         make,
         model,
-        repairKey,
+        repairKeys: this.selectedRepairKeys(),
         freeformDescription: freeformDescription || undefined,
       });
       this.estimate.set(estimate);
@@ -137,7 +176,7 @@ export class BookingComponent implements OnInit {
     this.errorMessage.set(null);
     this.loading.set(true);
     try {
-      const { year, make, model, repairKey, freeformDescription } = this.vehicleForm.getRawValue();
+      const { year, make, model, freeformDescription } = this.vehicleForm.getRawValue();
       const { customerName, customerContactInfo, customerAddress } = this.contactForm.getRawValue();
       const result = await this.api.createBooking({
         customerName,
@@ -146,7 +185,7 @@ export class BookingComponent implements OnInit {
         year,
         make,
         model,
-        repairKey,
+        repairKeys: this.selectedRepairKeys(),
         freeformDescription: freeformDescription || undefined,
         scheduledWorkDate: this.selectedSlot()!.start.toISOString(),
         estimate: this.estimate()!,

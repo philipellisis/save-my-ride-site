@@ -1,16 +1,38 @@
 <section class="wizard">
   <ol class="steps">
-    <li [class.active]="step() === 'vehicle'">1. Vehicle &amp; Repair</li>
-    <li [class.active]="step() === 'estimate'">2. Estimate</li>
-    <li [class.active]="step() === 'time'">3. Pick a Time</li>
-    <li [class.active]="step() === 'contact'">4. Confirm</li>
+    <li [class.active]="step() === 'category'">1. Type of Work</li>
+    <li [class.active]="step() === 'vehicle'">2. Vehicle &amp; Repair</li>
+    <li [class.active]="step() === 'estimate'">3. Estimate</li>
+    <li [class.active]="step() === 'time'">4. Pick a Time</li>
+    <li [class.active]="step() === 'contact'">5. Confirm</li>
   </ol>
 
   @if (errorMessage()) {
     <div class="alert">{{ errorMessage() }}</div>
   }
 
-  <!-- Step 1: Vehicle + Repair -->
+  <!-- Step 1: What kind of work? -->
+  @if (step() === 'category') {
+    <div class="card">
+      <h2>What kind of work do you need?</h2>
+      <div class="category-options">
+        <button type="button" class="category-btn" (click)="selectCategory('maintenance')">
+          <strong>Routine Maintenance</strong>
+          <span>Oil change, brakes, battery, spark plugs, belts and more</span>
+        </button>
+        <button type="button" class="category-btn" (click)="selectCategory('repair')">
+          <strong>Need something fixed</strong>
+          <span>Repairs like exhaust, fuel pump, suspension, cooling and more</span>
+        </button>
+        <button type="button" class="category-btn" (click)="selectCategory('unsure')">
+          <strong>Not sure, I'll describe it</strong>
+          <span>Tell us what's going on and we'll estimate it</span>
+        </button>
+      </div>
+    </div>
+  }
+
+  <!-- Step 2: Vehicle + Repair -->
   @if (step() === 'vehicle') {
     <form class="card" [formGroup]="vehicleForm" (ngSubmit)="submitVehicleStep()">
       <h2>Tell us about your vehicle</h2>
@@ -20,7 +42,7 @@
           Year
           <select formControlName="year">
             @for (year of years; track year) {
-              <option [value]="year">{{ year }}</option>
+              <option [ngValue]="year">{{ year }}</option>
             }
           </select>
         </label>
@@ -41,30 +63,46 @@
         </label>
       </div>
 
-      <label class="full">
-        What does it need?
-        <select formControlName="repairKey">
-          <option value="" disabled>Select a repair&hellip;</option>
-          @for (repair of catalog()?.repairs ?? []; track repair.key) {
-            <option [value]="repair.key">{{ repair.label }}</option>
+      @if (!isOtherRepair) {
+        <fieldset class="service-list">
+          <legend>What does it need? <span class="muted">(select all that apply)</span></legend>
+          @for (repair of visibleRepairs(); track repair.key) {
+            <label class="service-option">
+              <input
+                type="checkbox"
+                [checked]="isSelected(repair.key)"
+                (change)="toggleRepair(repair.key)"
+              />
+              {{ repair.label }}
+            </label>
           }
-        </select>
-      </label>
-
-      @if (isOtherRepair) {
-        <label class="full">
-          Describe the issue
-          <textarea
-            formControlName="freeformDescription"
-            rows="3"
-            placeholder="Tell us what's going on with your vehicle..."
-          ></textarea>
-        </label>
+        </fieldset>
       }
 
-      <button type="submit" class="btn" [disabled]="loading()">
-        {{ loading() ? 'Getting your estimate…' : 'Get My Estimate' }}
-      </button>
+      <label class="full">
+        @if (isOtherRepair) {
+          Describe what you need
+        } @else {
+          Additional details <span class="muted">(optional)</span>
+        }
+        <textarea
+          formControlName="freeformDescription"
+          rows="3"
+          maxlength="500"
+          [placeholder]="
+            isOtherRepair
+              ? 'Tell us what\'s going on with your vehicle...'
+              : 'Anything else we should know? Symptoms, noises, past work, etc.'
+          "
+        ></textarea>
+      </label>
+
+      <div class="actions">
+        <button type="button" class="btn btn-secondary" (click)="backTo('category')">Back</button>
+        <button type="submit" class="btn" [disabled]="loading()">
+          {{ loading() ? 'Getting your estimate…' : 'Get My Estimate' }}
+        </button>
+      </div>
     </form>
   }
 
@@ -76,8 +114,8 @@
       <p class="muted">Estimated time: about {{ est.estimatedHours }} hour(s)</p>
       <p class="explanation">{{ est.explanation }}</p>
       <p class="fine-print">
-        This is an AI-generated estimate based on typical jobs for this vehicle. Final pricing is confirmed
-        at the shop.
+        This estimate does not include tax or shop fees. It's based on typical jobs for this vehicle; final
+        pricing is confirmed at the shop.
       </p>
 
       <div class="actions">
@@ -121,7 +159,11 @@
         <strong>{{ slot.dayLabel }} at {{ slot.label }}</strong><br />
         {{ vehicleForm.controls.year.value }} {{ vehicleForm.controls.make.value }}
         {{ vehicleForm.controls.model.value }}<br />
+        @if (!isOtherRepair) {
+          {{ selectedRepairLabels().join(', ') }}<br />
+        }
         Estimated total: {{ estimate()?.totalLow | currency }} &ndash; {{ estimate()?.totalHigh | currency }}
+        <span class="muted">(before tax and shop fees)</span>
       </p>
 
       <label class="full">

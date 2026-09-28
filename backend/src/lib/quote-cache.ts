@@ -9,15 +9,17 @@ export interface QuoteCacheKey {
   year: number;
   make: string;
   model: string;
-  repairKey: string;
+  repairKeys: string[];
   freeformDescription?: string;
 }
 
 function buildCacheKey(key: QuoteCacheKey): string {
-  // Freeform text only matters for "other" — catalog repairs ignore it so all requests for the
-  // same vehicle/repair combo share a cache entry regardless of stray whitespace/case.
-  const freeform = key.repairKey === 'other' ? (key.freeformDescription ?? '').trim().toLowerCase() : '';
-  const normalized = [key.year, key.make.trim().toLowerCase(), key.model.trim().toLowerCase(), key.repairKey, freeform].join(
+  // Customer details can change the estimate, so they're part of the key — but blank details
+  // (the common case) normalize to '' so those requests still share one cache entry.
+  const freeform = (key.freeformDescription ?? '').trim().toLowerCase();
+  // Order of selection shouldn't matter, so the same set of repairs always hashes the same.
+  const repairs = [...new Set(key.repairKeys)].sort().join(',');
+  const normalized = [key.year, key.make.trim().toLowerCase(), key.model.trim().toLowerCase(), repairs, freeform].join(
     '|'
   );
   return createHash('sha256').update(normalized).digest('hex');
@@ -49,7 +51,7 @@ export async function saveQuote(key: QuoteCacheKey, quote: RawRepairEstimate): P
         year: key.year,
         make: key.make,
         model: key.model,
-        repairKey: key.repairKey,
+        repairKeys: key.repairKeys,
         freeformDescription: key.freeformDescription ?? null,
         estimatedHours: quote.estimatedHours,
         partsCostLow: quote.partsCostLow,

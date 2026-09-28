@@ -22,6 +22,8 @@ export function generateSlots(
 ): TimeSlot[] {
   const slots: TimeSlot[] = [];
   const now = new Date();
+  // Nothing before this instant is offered, e.g. blocks same-day booking when minLeadHours is 24.
+  const earliestStart = new Date(now.getTime() + businessHours.minLeadHours * 60 * 60 * 1000);
   const durationMs = durationHours * 60 * 60 * 1000;
   const maxCalendarDaysToScan = daysAhead * 3 + 7; // generous cushion to skip past weekends/closed days
 
@@ -35,10 +37,10 @@ export function generateSlots(
     const dayClose = new Date(day);
     dayClose.setHours(businessHours.closeHour, 0, 0, 0);
 
-    if (dayClose <= now) continue;
+    if (dayClose <= earliestStart) continue;
     openDaysFound++;
 
-    let cursor = dayOpen > now ? dayOpen : roundUpToGranularity(now);
+    let cursor = dayOpen > earliestStart ? dayOpen : roundUpToGranularity(earliestStart);
 
     while (cursor.getTime() + durationMs <= dayClose.getTime()) {
       const slotEnd = new Date(cursor.getTime() + durationMs);
