@@ -39,15 +39,33 @@ if (-not $SkipBackend) {
       $envVars[$Matches[1]] = $Matches[2]
     }
   }
-  foreach ($key in 'AIRTABLE_API_KEY', 'AIRTABLE_AUTOWORK_BASE_ID', 'AIRTABLE_AUTOWORK_TABLE_ID') {
-    if (-not $envVars.ContainsKey($key) -or -not $envVars[$key]) { throw "$key missing/empty in .env" }
+  # .env key -> template parameter. All required; the membership values match the Auto Work Portal's Settings.
+  $requiredParams = [ordered]@{
+    'AIRTABLE_API_KEY'                = 'AirtableApiKey'
+    'AIRTABLE_AUTOWORK_BASE_ID'       = 'AirtableBaseId'
+    'AIRTABLE_AUTOWORK_TABLE_ID'      = 'AirtableTableId'
+    'AIRTABLE_SUBSCRIPTIONS_TABLE_ID' = 'AirtableSubscriptionsTableId'
+    'SQUARE_ACCESS_TOKEN'             = 'SquareAccessToken'
+    'SQUARE_APPLICATION_ID'           = 'SquareApplicationId'
+    'SQUARE_SUBSCRIPTION_PLAN_ID'     = 'SquareSubscriptionPlanId'
+    'SALES_TAX_RATE'                  = 'SalesTaxRate'
+  }
+  # Optional: left out of the overrides when unset, so the template default applies.
+  $optionalParams = [ordered]@{
+    'SQUARE_ENVIRONMENT'      = 'SquareEnvironment'
+    'SUBSCRIPTION_SIGNUP_FEE' = 'SubscriptionSignupFee'
   }
 
-  $overrides = @(
-    "AirtableApiKey=`"$($envVars['AIRTABLE_API_KEY'])`""
-    "AirtableBaseId=`"$($envVars['AIRTABLE_AUTOWORK_BASE_ID'])`""
-    "AirtableTableId=`"$($envVars['AIRTABLE_AUTOWORK_TABLE_ID'])`""
-  )
+  $overrides = @()
+  foreach ($key in $requiredParams.Keys) {
+    if (-not $envVars.ContainsKey($key) -or -not $envVars[$key]) { throw "$key missing/empty in .env" }
+    $overrides += "$($requiredParams[$key])=`"$($envVars[$key])`""
+  }
+  foreach ($key in $optionalParams.Keys) {
+    if ($envVars.ContainsKey($key) -and $envVars[$key]) {
+      $overrides += "$($optionalParams[$key])=`"$($envVars[$key])`""
+    }
+  }
   if ($envVars.ContainsKey('DISCORD_WEBHOOK_URL') -and $envVars['DISCORD_WEBHOOK_URL']) {
     $overrides += "DiscordWebhookUrl=`"$($envVars['DISCORD_WEBHOOK_URL'])`""
   } else {

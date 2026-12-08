@@ -1,0 +1,515 @@
+<!--
+  Vehicle Care Membership Agreement, online edition. The wording follows the Auto Work Portal's
+  agreement (agreement.md, version 3.0). Only the signature block differs: online members sign
+  electronically, which fills {{acceptance}}.
+
+  The website shows this file as the customer fills in the form, and the create-membership Lambda fills
+  in the same file to store the signed copy in Airtable. Both are synced from here by each side's
+  scripts/sync-shared.js, so edit only this copy. Every {{placeholder}} is filled with HTML-escaped text,
+  except {{acceptance}}, which is the signature block built in code.
+-->
+<div class="agreement">
+  <header class="agreement-header">
+    <h1>SAVE MY RIDE LLC</h1>
+    <h2>Vehicle Care Membership Agreement</h2>
+  </header>
+
+  <dl class="summary">
+    <dt>Monthly Membership:</dt>
+    <dd>{{monthlyPrice}} plus applicable taxes</dd>
+    <dt>Initial Contract Period:</dt>
+    <dd>12 months</dd>
+    <dt>Enrollment Fee:</dt>
+    <dd>{{signupFee}} plus applicable taxes upfront, or waived subject to the early termination terms below</dd>
+    <dt>Coverage:</dt>
+    <dd>Immediate upon activation</dd>
+  </dl>
+
+  <p>This Agreement is entered into between Save My Ride LLC ("Company") and the undersigned customer ("Member").</p>
+  <p>
+    The membership provides labor for the covered automotive services listed in this Agreement, monthly basic interior
+    cleaning, and annual Fluid Film undercoating labor. Parts, materials, and applicable additional charges are not
+    included.
+  </p>
+
+  <section>
+    <h3>1. Member and Vehicle Information</h3>
+    <dl class="fields">
+      <dt>Member Name:</dt>
+      <dd>{{memberName}}</dd>
+      <dt>Phone:</dt>
+      <dd>{{phone}}</dd>
+      <dt>Email:</dt>
+      <dd>{{email}}</dd>
+      <dt>Vehicle Year:</dt>
+      <dd>{{vehicleYear}}</dd>
+      <dt>Make / Model:</dt>
+      <dd>{{vehicleMakeModel}}</dd>
+      <dt>VIN:</dt>
+      <dd>{{vin}}</dd>
+      <dt>Mileage at Enrollment:</dt>
+      <dd>{{mileage}}</dd>
+      <dt>Membership Start Date:</dt>
+      <dd>{{startDate}}</dd>
+    </dl>
+    <p>
+      Membership benefits apply to the single vehicle identified above. Additional vehicles require separate
+      memberships. Transfers to another vehicle or member require written approval.
+    </p>
+  </section>
+
+  <section>
+    <h3>2. Enrollment Fee Options</h3>
+    <p>The Member must select one of the following options:</p>
+
+    <div class="option">
+      <strong>{{optionABox}} OPTION A — Pay Enrollment Fee Upfront</strong>
+      <ul>
+        <li>Pay the {{signupFee}} enrollment fee plus applicable taxes upon enrollment.</li>
+        <li>Pay {{monthlyPrice}} per month for the membership.</li>
+        <li>May cancel at any time, including during the first 12 months.</li>
+        <li>No early termination fee applies.</li>
+        <li>The enrollment fee is nonrefundable except as required by law.</li>
+      </ul>
+    </div>
+
+    <div class="option">
+      <strong>{{optionBBox}} OPTION B — Waive Upfront Enrollment Fee</strong>
+      <ul>
+        <li>Pay no enrollment fee at signup.</li>
+        <li>Pay {{monthlyPrice}} per month for the membership.</li>
+        <li>Agree to an initial 12-month membership term.</li>
+        <li>
+          If the Member cancels before completing the initial 12 months, a one-time {{signupFee}} early termination fee
+          applies, subject to applicable law and the exceptions below.
+        </li>
+        <li>If the Member completes the initial 12-month term, the early termination fee is permanently waived.</li>
+        <li>
+          After the initial 12 months, the Member may cancel at any time without any early termination or enrollment
+          fee.
+        </li>
+      </ul>
+    </div>
+
+    <p>Both enrollment options provide identical membership benefits.</p>
+    <p>
+      The {{signupFee}} early termination fee under Option B is not additional to an enrollment fee already paid. A
+      Member shall never owe both charges for the same membership.
+    </p>
+    <p><strong>Member Initials Confirming Selected Option (Option {{option}}):</strong> {{initials}}</p>
+  </section>
+
+  <section>
+    <h3>3. Initial Contract Term and Monthly Renewal</h3>
+    <p>
+      The initial membership term begins on the Membership Start Date and continues for 12 consecutive calendar months.
+    </p>
+    <p>Membership charges are billed monthly at {{monthlyPrice}} plus applicable tax.</p>
+    <p>The membership begins immediately once enrollment and the initial monthly payment are completed.</p>
+    <p>At the completion of the initial 12-month term:</p>
+    <ul>
+      <li>The membership automatically transitions to month-to-month billing.</li>
+      <li>The monthly membership price remains {{monthlyPrice}} unless changed with appropriate advance notice.</li>
+      <li>The Member may cancel at any time without an early termination fee.</li>
+      <li>No new 12-month commitment begins automatically.</li>
+      <li>The Member retains the same covered benefits while the subscription remains active.</li>
+    </ul>
+    <p>There is no general waiting period for covered services.</p>
+  </section>
+
+  <section>
+    <h3>4. Covered Automotive Repair and Maintenance Labor</h3>
+    <p>
+      While membership is active, Save My Ride provides labor without additional labor charges for the following
+      services, subject to the stated exclusions and reasonable shop capabilities.
+    </p>
+
+    <div class="columns">
+      <div>
+        <h4>General Maintenance</h4>
+        <ul>
+          <li>Oil and oil filter changes</li>
+          <li>Engine and cabin air filter replacement</li>
+          <li>Spark plug replacement</li>
+          <li>Routine fluid changes</li>
+          <li>Accessible drive belt and serpentine belt replacement</li>
+          <li>Battery testing and replacement</li>
+          <li>Windshield wiper replacement</li>
+          <li>Routine vehicle maintenance and inspections</li>
+        </ul>
+      </div>
+      <div>
+        <h4>Tires and Wheels</h4>
+        <ul>
+          <li>Tire mounting and dismounting</li>
+          <li>Tire balancing and rotation</li>
+          <li>Repairable tire punctures</li>
+          <li>Valve stem replacement</li>
+          <li>Wheel removal and installation</li>
+        </ul>
+      </div>
+      <div>
+        <h4>Brakes</h4>
+        <ul>
+          <li>Brake pads and shoes</li>
+          <li>Rotors and drums</li>
+          <li>Brake calipers and hoses</li>
+          <li>Brake fluid changes and bleeding</li>
+          <li>Parking brake repair and adjustment</li>
+          <li>Brake diagnosis</li>
+        </ul>
+      </div>
+      <div>
+        <h4>Suspension and Steering</h4>
+        <ul>
+          <li>Shocks and struts</li>
+          <li>Ball joints</li>
+          <li>Tie rods</li>
+          <li>Control arms</li>
+          <li>Sway bars and links</li>
+          <li>Suspension bushings</li>
+          <li>Wheel bearings and hubs</li>
+          <li>Routine steering and suspension component replacement</li>
+        </ul>
+      </div>
+      <div>
+        <h4>Electrical and Charging</h4>
+        <ul>
+          <li>Batteries, alternators, and starters</li>
+          <li>Basic electrical troubleshooting</li>
+          <li>Fuses and relays</li>
+          <li>Headlights, taillights, and signal lights</li>
+          <li>Accessible automotive sensors</li>
+          <li>Routine electrical component replacement</li>
+        </ul>
+      </div>
+      <div>
+        <h4>Cooling and Heating</h4>
+        <ul>
+          <li>Radiators</li>
+          <li>Thermostats</li>
+          <li>Cooling and heater hoses</li>
+          <li>Accessible water pumps not requiring major engine disassembly</li>
+          <li>Cooling system maintenance</li>
+          <li>Basic heating system repairs</li>
+        </ul>
+      </div>
+      <div>
+        <h4>Exhaust Systems</h4>
+        <ul>
+          <li>Mufflers</li>
+          <li>Exhaust pipes</li>
+          <li>Exhaust hangers</li>
+          <li>Exhaust leak repairs</li>
+          <li>Routine exhaust welding</li>
+          <li>
+            Exhaust component replacement, including lawful catalytic converter replacement where within shop
+            capabilities
+          </li>
+        </ul>
+      </div>
+      <div>
+        <h4>Other Routine Mechanical Work</h4>
+        <ul>
+          <li>Routine mechanical diagnostics</li>
+          <li>Accessible gasket and seal replacement</li>
+          <li>Other services expressly approved in writing as covered membership labor</li>
+        </ul>
+      </div>
+    </div>
+
+    <p>There is no separate hourly labor charge or annual labor-hour limit for expressly covered services.</p>
+  </section>
+
+  <section>
+    <h3>5. Excluded Services</h3>
+    <p>The following are not covered:</p>
+
+    <div class="columns">
+      <div>
+        <h4>Major Engine Repairs</h4>
+        <ul>
+          <li>Engine replacement</li>
+          <li>Engine rebuilding</li>
+          <li>Internal engine overhauls</li>
+          <li>Cylinder head removal or rebuilding</li>
+          <li>Piston, crankshaft, or internal connecting rod repairs</li>
+          <li>Repairs requiring extensive internal engine disassembly</li>
+        </ul>
+      </div>
+      <div>
+        <h4>Major Transmission and Drivetrain Repairs</h4>
+        <ul>
+          <li>Transmission replacement or rebuilding</li>
+          <li>Internal transmission repair</li>
+          <li>Major differential or transfer-case rebuilding</li>
+        </ul>
+      </div>
+      <div>
+        <h4>Collision and Bodywork</h4>
+        <ul>
+          <li>Bodywork and painting</li>
+          <li>Collision repairs</li>
+          <li>Structural or frame repairs</li>
+          <li>Major rust remediation or restoration</li>
+          <li>Automotive glass replacement</li>
+        </ul>
+      </div>
+      <div>
+        <h4>Specialized Repairs</h4>
+        <ul>
+          <li>High-voltage hybrid or electric vehicle repairs</li>
+          <li>Advanced electronic module programming</li>
+          <li>Manufacturer-specific work requiring unavailable equipment</li>
+          <li>Wheel alignments, unless specifically included in writing</li>
+          <li>Specialized air-conditioning repairs requiring unavailable equipment</li>
+          <li>Performance modifications and restoration projects</li>
+        </ul>
+      </div>
+    </div>
+
+    <p>
+      Towing, rental vehicles, work performed by other repair facilities, and services not specifically included in
+      Section 4 are excluded unless separately agreed in writing.
+    </p>
+    <p>Exclusions will not be applied retroactively to remove an expressly covered labor benefit after a repair is authorized.</p>
+  </section>
+
+  <section>
+    <h3>6. Parts, Materials, and Other Charges</h3>
+    <p>Members are responsible for the cost of all parts and materials required to perform covered services.</p>
+    <p>Examples include:</p>
+    <ul>
+      <li>Replacement automotive parts</li>
+      <li>Tires and wheels</li>
+      <li>Oil, filters, and other fluids</li>
+      <li>Brake components</li>
+      <li>Batteries</li>
+      <li>Fluid Film materials</li>
+      <li>Shop supplies and consumables</li>
+      <li>Authorized disposal or environmental charges</li>
+      <li>Applicable sales taxes</li>
+    </ul>
+    <p>All customer-paid charges will be disclosed and authorized as required by Ohio law before work begins.</p>
+    <p>No additional labor charge shall be imposed for expressly covered repairs.</p>
+  </section>
+
+  <section>
+    <h3>7. Complimentary Monthly Interior Detailing</h3>
+    <p>Members receive one complimentary basic interior cleaning appointment per monthly membership period.</p>
+    <p>Basic cleaning includes:</p>
+    <ul>
+      <li>Vacuuming accessible seats, carpets, and floors</li>
+      <li>Light dashboard and console cleaning</li>
+      <li>Wiping accessible interior surfaces</li>
+      <li>Light cleaning of interior windows and mirrors</li>
+      <li>Removal of minor loose debris</li>
+    </ul>
+    <p>This benefit does not include comprehensive professional detailing.</p>
+    <p>Excluded activities include:</p>
+    <ul>
+      <li>Exterior washing or water-based cleaning</li>
+      <li>Carpet shampooing or extraction</li>
+      <li>Upholstery steam cleaning</li>
+      <li>Deep stain or odor removal</li>
+      <li>Extensive pet hair removal</li>
+      <li>Biohazard or mold cleanup</li>
+      <li>Paint polishing, waxing, or restoration</li>
+    </ul>
+    <p>Appointments are subject to normal shop availability. Unused monthly services do not accumulate or roll over.</p>
+    <p>The Company may decline unsafe or hazardous cleaning conditions.</p>
+  </section>
+
+  <section>
+    <h3>8. Annual Fluid Film Undercoating</h3>
+    <p>
+      Members receive <strong>one standard Fluid Film undercoating application every 12 months</strong>, with labor
+      included at no additional charge.
+    </p>
+    <p>The Member pays for the Fluid Film materials used during the application.</p>
+    <p>Standard undercoating generally includes application to appropriate accessible:</p>
+    <ul>
+      <li>Undercarriage surfaces</li>
+      <li>Frame and chassis areas</li>
+      <li>Exposed suspension components</li>
+      <li>Corrosion-prone underbody areas</li>
+    </ul>
+    <p>The service does not include:</p>
+    <ul>
+      <li>Removal of existing rust</li>
+      <li>Sanding, grinding, or rust remediation</li>
+      <li>Major component removal or vehicle disassembly</li>
+      <li>Body or structural restoration</li>
+      <li>Pressure washing or exterior vehicle washing</li>
+      <li>Specialized rustproofing procedures outside the Company's normal undercoating service</li>
+    </ul>
+    <p>Applications must be performed safely and may exclude components where coating is inappropriate.</p>
+    <p>The first annual application is available immediately upon membership activation.</p>
+    <p>
+      Each subsequent application becomes available on the annual anniversary of the membership start date, provided
+      membership remains active.
+    </p>
+    <p>Unused applications do not accumulate or roll over.</p>
+    <p>The undercoating service does not constitute a guarantee against future corrosion.</p>
+  </section>
+
+  <section>
+    <h3>9. Immediate Coverage and Existing Vehicle Conditions</h3>
+    <p>Covered repair labor becomes available immediately upon membership activation.</p>
+    <p>There is no general waiting period.</p>
+    <p>Existing mechanical problems are not automatically excluded solely because they began before enrollment.</p>
+    <p>
+      However, work completed or charged before activation is not covered. Specific existing problems may be excluded
+      only through a written enrollment addendum accepted before enrollment, and all general exclusions continue to
+      apply.
+    </p>
+    <p>
+      An inspection performed after enrollment does not permit the Company to retroactively exclude otherwise covered
+      services.
+    </p>
+  </section>
+
+  <section>
+    <h3>10. Scheduling and Repair Authorization</h3>
+    <p>
+      All services require scheduling and are subject to reasonable business hours, shop capacity, equipment
+      availability, and parts availability.
+    </p>
+    <p>Membership does not guarantee immediate or emergency repair service.</p>
+    <p>
+      Save My Ride will provide applicable estimates, obtain required authorization, and document repair work in
+      accordance with Ohio law.
+    </p>
+    <p>Repairs outside membership coverage will require separate authorization and payment.</p>
+  </section>
+
+  <section>
+    <h3>11. Cancellation During the Initial 12 Months</h3>
+    <p>The Member may request cancellation at any time.</p>
+    <h4>Option A Members</h4>
+    <p>
+      Members who paid the {{signupFee}} enrollment fee upfront may cancel during the initial 12 months without an
+      additional cancellation or early termination fee.
+    </p>
+    <h4>Option B Members</h4>
+    <p>
+      Members who elected to waive the upfront enrollment fee may cancel during the first 12 months by paying the
+      {{signupFee}} early termination fee.
+    </p>
+    <p>The early termination fee is a one-time charge and does not increase based on the number of months remaining.</p>
+    <p>
+      The fee does not apply if Save My Ride terminates the membership without Member breach, discontinues the program,
+      or materially fails to deliver contracted services and applicable law entitles the Member to terminate without
+      the fee.
+    </p>
+    <p>No termination fee prohibited by applicable law will be charged.</p>
+    <p>
+      The Member is not required to pay all remaining monthly membership charges as a condition of early cancellation.
+    </p>
+  </section>
+
+  <section>
+    <h3>12. Cancellation After 12 Months</h3>
+    <p>Upon completion of the initial 12-month period, the membership continues month-to-month.</p>
+    <p>
+      <strong>
+        After month 12, all Members may cancel at any time without any cancellation, early termination, or enrollment
+        fee.
+      </strong>
+    </p>
+    <p>No new annual commitment will be imposed without the Member's express agreement.</p>
+    <p>
+      Cancellation stops future monthly renewals when effective. Membership benefits ordinarily continue through the
+      end of the paid billing period unless earlier termination is requested or required by law.
+    </p>
+    <p>Requests may be made in person, by email, or through any available online cancellation mechanism.</p>
+    <p>Members will receive confirmation of cancellation.</p>
+  </section>
+
+  <section>
+    <h3>13. Automatic Billing and Payment Authorization</h3>
+    <p>
+      The Member authorizes recurring monthly payments of {{monthlyPrice}} plus applicable taxes through a separately
+      accepted payment authorization.
+    </p>
+    <p>Recurring billing continues until cancellation.</p>
+    <p>
+      If payment fails, Save My Ride will notify the Member and allow a reasonable opportunity to resolve the issue.
+      Membership benefits may be suspended after appropriate notice.
+    </p>
+    <p>
+      Any applicable early termination fee will be separately disclosed when cancellation is requested and collected
+      only in accordance with the Member's authorization and applicable law.
+    </p>
+  </section>
+
+  <section>
+    <h3>14. Company Termination and Changes</h3>
+    <p>
+      Save My Ride may terminate membership for fraud, material breach, intentional misuse, or continuing nonpayment
+      after appropriate notice.
+    </p>
+    <p>Save My Ride may discontinue the program upon reasonable advance notice.</p>
+    <p>
+      If membership is terminated by the Company for reasons other than Member breach during the first 12 months, the
+      early termination fee will not apply.
+    </p>
+    <p>Any refunds or other remedies required by applicable law will be provided.</p>
+    <p>
+      Material changes to membership pricing or benefits will be communicated at least 30 days in advance and will not
+      retroactively eliminate benefits already earned.
+    </p>
+  </section>
+
+  <section>
+    <h3>15. Workmanship, Warranties, and Consumer Rights</h3>
+    <p>Save My Ride will perform authorized repairs in a reasonably professional manner.</p>
+    <p>Applicable workmanship and parts warranties will be disclosed on the associated repair documents.</p>
+    <p>
+      Nothing in this Agreement waives rights or remedies that cannot be waived under Ohio law, including applicable
+      consumer protection requirements.
+    </p>
+  </section>
+
+  <section>
+    <h3>16. Governing Law</h3>
+    <p>This Agreement is governed by the laws of the State of Ohio.</p>
+    <p>The parties agree to attempt good-faith resolution of disputes without limiting legally available remedies.</p>
+  </section>
+
+  <section>
+    <h3>17. Acknowledgment and Signatures</h3>
+    <p>By signing, the Member confirms understanding that:</p>
+    <ol>
+      <li>Monthly membership costs {{monthlyPrice}} plus applicable taxes.</li>
+      <li>The initial contract period is 12 months.</li>
+      <li>Covered repair labor begins immediately.</li>
+      <li>Parts and materials are not included.</li>
+      <li>Major engine and transmission work and other expressly excluded services are not covered.</li>
+      <li>One basic interior cleaning service is available monthly.</li>
+      <li>One Fluid Film undercoating labor service is available annually, with materials paid by the Member.</li>
+      <li>Option A permits cancellation without an early termination fee because the enrollment fee was paid upfront.</li>
+      <li>
+        Option B waives the upfront enrollment fee but imposes a {{signupFee}} early termination fee if the Member
+        cancels during the first 12 months, subject to the Agreement and applicable law.
+      </li>
+      <li>
+        After completing the first 12 months, the membership continues month-to-month and may be canceled without
+        penalty.
+      </li>
+      <li>The Member has received a copy of this Agreement.</li>
+    </ol>
+
+    <p><strong>Selected Enrollment Option:</strong> A {{optionABox}}&nbsp;&nbsp; B {{optionBBox}}</p>
+
+    {{acceptance}}
+  </section>
+
+  <footer class="agreement-footer">
+    <p><strong>SAVE MY RIDE LLC</strong></p>
+    <p>Business Address: 4200 State Route 306, Willoughby, Ohio 44094</p>
+    <p>Phone: (440) 336-3788</p>
+    <p>Membership Contact Email: sales&#64;save-my-ride.com</p>
+    <p><strong>Document Version: {{version}}</strong></p>
+  </footer>
+</div>

@@ -114,6 +114,21 @@ This builds the Angular app, points it at the deployed API Gateway URL, uploads 
 bucket, and invalidates the CloudFront cache. Once DNS has propagated, https://save-my-ride.com
 is live.
 
+## Memberships (Square + Airtable Subscriptions)
+
+`scripts/deploy.ps1` requires these in `.env` (see `.env.example`). Use the same values as the Auto
+Work Portal's Settings screen where they overlap:
+
+- `AIRTABLE_SUBSCRIPTIONS_TABLE_ID`: the portal's Subscriptions table (AutoWork base). The Airtable
+  token must be able to read and write it.
+- `SQUARE_ACCESS_TOKEN`, `SQUARE_SUBSCRIPTION_PLAN_ID`, `SALES_TAX_RATE`, and optionally
+  `SQUARE_ENVIRONMENT` (default `production`) and `SUBSCRIPTION_SIGNUP_FEE` (default 250).
+- `SQUARE_APPLICATION_ID`: Square Developer Dashboard → your application → Credentials. It must belong
+  to the same Square account and environment as the access token.
+
+Test a full sign-up in the sandbox first: set `SQUARE_ENVIRONMENT="sandbox"` with sandbox credentials and use Square's
+test card `4111 1111 1111 1111`.
+
 ## 5. Every deploy after the first
 
 ```

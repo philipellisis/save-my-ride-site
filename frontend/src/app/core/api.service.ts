@@ -2,7 +2,17 @@ import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { firstValueFrom } from 'rxjs';
 import { ConfigService } from './config.service';
-import type { BookingRequest, EstimateRequest, RepairEstimate, ScheduleResponse } from './models';
+import type {
+  BookingRequest,
+  EstimateRequest,
+  MemberCredentials,
+  MemberVerification,
+  MembershipPlan,
+  MembershipSignupRequest,
+  MembershipSignupResult,
+  RepairEstimate,
+  ScheduleResponse,
+} from './models';
 
 @Injectable({ providedIn: 'root' })
 export class ApiService {
@@ -21,5 +31,19 @@ export class ApiService {
 
   createBooking(request: BookingRequest): Promise<{ recordId: string }> {
     return firstValueFrom(this.http.post<{ recordId: string }>(`${this.config.apiBaseUrl}/bookings`, request));
+  }
+
+  getMembershipPlan(): Promise<MembershipPlan> {
+    return firstValueFrom(this.http.get<MembershipPlan>(`${this.config.apiBaseUrl}/membership`));
+  }
+
+  verifyMembership(credentials: MemberCredentials): Promise<MemberVerification> {
+    return firstValueFrom(
+      this.http.post<MemberVerification>(`${this.config.apiBaseUrl}/membership/verify`, credentials)
+    );
+  }
+
+  createMembership(request: MembershipSignupRequest): Promise<MembershipSignupResult> {
+    return firstValueFrom(this.http.post<MembershipSignupResult>(`${this.config.apiBaseUrl}/membership`, request));
   }
 }

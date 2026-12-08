@@ -73,6 +73,42 @@ baseline hours given to Bedrock as context. Edit it, then re-run `npm run fronte
 `npm run frontend:build` (a `prestart`/`prebuild` hook copies it into `frontend/public/`
 automatically).
 
+`memberCovered` on each entry says whether the membership agreement (Section 4) covers that job's
+labor. Members are quoted parts only for covered jobs and full labor for the rest.
+
+## Memberships
+
+The site sells the same Vehicle Care Membership the Auto Work Portal enrolls in the shop: the same
+Square subscription plan and the same Airtable **Subscriptions** table, so members show up in the
+portal's Subscriptions screen no matter where they signed up.
+
+- `/membership`: sign-up page. The customer fills in their details, reads the agreement
+  (`shared/membership-agreement.html`, filled in as they type), picks Option A or B, signs by typing
+  their name and initials, and enters a card in Square's Web Payments form. `POST /membership` then
+  finds or creates the Square customer, saves the card, charges the Option A fee, starts the
+  subscription, and writes the Subscriptions row with the signed agreement (HTML) attached.
+  If the subscription can't be created after the fee was charged, the fee is refunded automatically.
+  If Airtable fails after the customer is enrolled, Discord gets a "needs attention" message with the
+  signed agreement attached.
+- Every estimate includes member pricing. Non-members see "Save $X with a membership", with the monthly
+  price and a sign-up link that opens in a new tab.
+- Members "log in" with their phone number OR email (`POST /membership/verify`; Airtable row + live
+  Square status). This is deliberately not a secure login: the only thing it ever returns is the
+  year/make/model of each covered vehicle, never a name, contact details, VIN, or billing info.
+- A membership covers one vehicle, so member pricing applies only when the quote is for one of the
+  member's cars. Logged-in members pick their car from their member vehicles on the quote. Any other
+  car gets the standard price plus an "add this car" offer.
+- Each additional car is its own membership, signed up through the same form with a card. Logging in
+  never lets anyone charge an existing card. The server only refuses enrolling the same car twice.
+- Bookings re-check the membership and the vehicle on the server before recording member pricing in the
+  Work record's QuotedAmount and Notes.
+- Membership config comes from `.env` (see `.env.example`): the same Square token, plan id, sign-up
+  fee, and sales tax rate as the portal's Settings, plus the Square **application id** (public, for
+  the card form) and the Subscriptions table id. Local dev defaults to the Square sandbox.
+
+The agreement wording follows the portal's `agreement.md` (version 3.0). If the terms change, update
+`shared/membership-agreement.html` along with the portal's copy.
+
 ## Deploying
 
 See [DEPLOYMENT.md](DEPLOYMENT.md) for the full first-time setup (Bedrock model access, SAM

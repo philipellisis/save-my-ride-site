@@ -1,10 +1,12 @@
-// Keeps public/repair-catalog.json in sync with the repo's single source of truth
-// (../shared/repair-catalog.json) so it's never hand-edited in two places.
+// Keeps public/ copies of the repo's shared files in sync with their single source of truth
+// (../shared/) so they're never hand-edited in two places.
 const { copyFileSync } = require('node:fs');
 const { join } = require('node:path');
 
-const src = join(__dirname, '..', '..', 'shared', 'repair-catalog.json');
-const dest = join(__dirname, '..', 'public', 'repair-catalog.json');
+const shared = join(__dirname, '..', '..', 'shared');
+const pub = join(__dirname, '..', 'public');
 
-copyFileSync(src, dest);
-console.log('Synced repair-catalog.json from shared/ into public/');
+for (const file of ['repair-catalog.json', 'membership-agreement.html']) {
+  copyFileSync(join(shared, file), join(pub, file));
+  console.log(`Synced ${file} from shared/ into public/`);
+}

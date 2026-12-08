@@ -4,6 +4,8 @@ export interface RepairCatalogEntry {
   key: string;
   label: string;
   categories: Array<'maintenance' | 'repair'>;
+  /** Whether the membership covers this job's labor (members pay parts only). */
+  memberCovered: boolean;
   baselineHours: number;
 }
 
@@ -33,6 +35,16 @@ export interface ScheduleResponse {
   syncedAt: string;
 }
 
+export type MemberCoverage = 'all' | 'partial' | 'none';
+
+/** What the same job costs an active member: covered labor is included, parts never are. */
+export interface MemberPricing {
+  coverage: MemberCoverage;
+  laborCost: number;
+  totalLow: number;
+  totalHigh: number;
+}
+
 export interface RepairEstimate {
   estimatedHours: number;
   partsCostLow: number;
@@ -41,6 +53,7 @@ export interface RepairEstimate {
   totalLow: number;
   totalHigh: number;
   explanation: string;
+  member: MemberPricing;
 }
 
 export interface EstimateRequest {
@@ -62,6 +75,67 @@ export interface BookingRequest {
   freeformDescription?: string;
   scheduledWorkDate: string;
   estimate: RepairEstimate;
+  member?: MemberCredentials;
+}
+
+/** A member identifies themselves with their email OR their phone; either one is enough. */
+export interface MemberCredentials {
+  email?: string;
+  phone?: string;
+}
+
+/** A vehicle on a membership: the only member details the site ever gets back. */
+export interface MemberVehicle {
+  year?: number;
+  make: string;
+  model: string;
+  label: string;
+}
+
+export interface MemberVerification {
+  active: boolean;
+  vehicles: MemberVehicle[];
+}
+
+export interface MembershipPlan {
+  name: string;
+  monthlyPrice: number;
+  signupFee: number;
+  signupFeeTax: number;
+  agreementVersion: string;
+  square: {
+    applicationId: string;
+    locationId: string;
+    environment: 'production' | 'sandbox';
+  };
+}
+
+export type EnrollmentOption = 'A' | 'B';
+
+export interface MembershipSignupRequest {
+  firstName: string;
+  lastName: string;
+  email: string;
+  phone: string;
+  vehicleYear: number;
+  vehicleMake: string;
+  vehicleModel: string;
+  vin?: string;
+  mileage?: number | null;
+  option: EnrollmentOption;
+  cardToken: string;
+  initials: string;
+  signatureName: string;
+  agreedToTerms: boolean;
+  authorizedRecurringCharges: boolean;
+}
+
+export interface MembershipSignupResult {
+  firstName: string;
+  commitment: string;
+  startDate?: string;
+  signupFeeCharged: number;
+  agreementHtml: string;
 }
 
 export interface TimeSlot {

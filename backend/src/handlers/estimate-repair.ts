@@ -47,7 +47,7 @@ export const handler: APIGatewayProxyHandlerV2 = async (event) => {
     };
 
     const raw = await getRawEstimate(quoteKey, repairs);
-    const estimate = computeEstimate(raw, repairCatalog.shopRatePerHour);
+    const estimate = computeEstimate(raw, repairCatalog.shopRatePerHour, repairs);
 
     return jsonResponse(event, 200, estimate);
   } catch (err) {
@@ -70,13 +70,18 @@ async function getRawEstimate(quoteKey: QuoteCacheKey, repairs: RepairCatalogEnt
     raw = fallbackEstimate(repairs);
   } else {
     try {
+      // "Other" can be ticked alongside catalog services. When it is, the description IS that other work;
+      // otherwise it's optional extra detail about the services that were ticked.
+      const hasOther = quoteKey.repairKeys.includes('other');
       raw = await getAiRepairEstimate({
         year: quoteKey.year,
         make: quoteKey.make,
         model: quoteKey.model,
-        repairs: repairs.map((r) => ({ label: r.label, baselineHours: r.baselineHours })),
-        isFreeform: quoteKey.repairKeys.includes('other'),
-        freeformDescription: quoteKey.freeformDescription,
+        repairs: repairs
+          .filter((r) => r.key !== 'other')
+          .map((r) => ({ label: r.label, baselineHours: r.baselineHours })),
+        otherWork: hasOther ? quoteKey.freeformDescription : undefined,
+        additionalDetails: hasOther ? undefined : quoteKey.freeformDescription,
         shopRatePerHour: repairCatalog.shopRatePerHour,
       });
     } catch (err) {

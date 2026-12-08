@@ -14,6 +14,22 @@
     display: block;
   }
 
+  .nav {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+  }
+
+  .nav-link {
+    color: var(--color-text);
+    font-weight: 600;
+    text-decoration: none;
+
+    &:hover {
+      color: var(--color-accent);
+    }
+  }
+
   .cta {
     background: var(--color-accent);
     color: #fff;

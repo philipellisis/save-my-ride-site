@@ -9,5 +9,9 @@ export const routes: Routes = [
     path: 'schedule',
     loadComponent: () => import('./features/booking/booking.component').then((m) => m.BookingComponent),
   },
+  {
+    path: 'membership',
+    loadComponent: () => import('./features/membership/membership.component').then((m) => m.MembershipComponent),
+  },
   { path: '**', redirectTo: '' },
 ];

@@ -6,7 +6,8 @@ import { DEFAULT_BUSINESS_HOURS, hasConflict } from '../lib/availability';
 import { notifyNewBooking } from '../lib/discord';
 import { resolveRepairs } from '../lib/repair-catalog';
 import { isPreflight, jsonResponse, preflightResponse } from '../lib/http';
-import type { BookingRequestBody } from '../types/domain';
+import { hasValidCredentials, vehicleKey, vehicleKeyOf, verifyMember } from '../lib/membership';
+import type { BookingRequestBody, MemberCredentials, RepairEstimate } from '../types/domain';
 
 const CONFLICT_CHECK_WINDOW_DAYS = 60;
 
@@ -60,25 +61,32 @@ export const handler: APIGatewayProxyHandlerV2 = async (event) => {
       return jsonResponse(event, 409, { message: 'That time slot was just booked. Please pick another.' });
     }
 
+    const estimate = body.estimate!;
+    const membership = await checkMembership(body.member, vehicleKey(year, body.make!, body.model!));
+    const isMember = membership.status === 'verified' && !!estimate.member;
+    // Members are quoted parts only for covered labor; everyone else gets the standard total.
+    const quotedTotalLow = isMember ? estimate.member.totalLow : estimate.totalLow;
+    const quotedTotalHigh = isMember ? estimate.member.totalHigh : estimate.totalHigh;
+
     const details = body.freeformDescription?.trim();
     const isOther = repairs.some((r) => r.key === 'other');
     const requestedWork = repairs
       .filter((r) => r.key !== 'other')
-      .map((r) => `- ${r.label}`);
+      .map((r) => `- ${r.label}${isMember && !r.memberCovered ? ' (labor NOT covered by membership)' : ''}`);
 
     const notes = [
+      ...membershipNotes(membership, estimate),
       'Requested work:',
       ...requestedWork,
       ...(isOther ? [`- Other: ${details || '(no description provided)'}`] : []),
       ...(!isOther && details ? ['', `Customer details: ${details}`] : []),
       '',
       '--- AI Estimate Reasoning ---',
-      body.estimate!.explanation,
-      `Estimated: ${estimatedHours}h labor, parts $${body.estimate!.partsCostLow}-$${body.estimate!.partsCostHigh}, total $${body.estimate!.totalLow}-$${body.estimate!.totalHigh}`,
+      estimate.explanation,
+      `Estimated: ${estimatedHours}h labor, parts $${estimate.partsCostLow}-$${estimate.partsCostHigh}, total $${estimate.totalLow}-$${estimate.totalHigh}`,
     ].join('\n');
 
-    const quotedParts =
-      Math.round(((body.estimate!.partsCostLow + body.estimate!.partsCostHigh) / 2) * 100) / 100;
+    const quotedParts = Math.round(((estimate.partsCostLow + estimate.partsCostHigh) / 2) * 100) / 100;
 
     const recordId = await createWorkRecord({
       AutoWorkID: randomUUID(),
@@ -91,7 +99,7 @@ export const handler: APIGatewayProxyHandlerV2 = async (event) => {
       ScheduledWorkDate: body.scheduledWorkDate!,
       QuotedHours: estimatedHours,
       QuotedParts: quotedParts,
-      QuotedAmount: Math.round(((body.estimate!.totalLow + body.estimate!.totalHigh) / 2) * 100) / 100,
+      QuotedAmount: Math.round(((quotedTotalLow + quotedTotalHigh) / 2) * 100) / 100,
       // Waived only when every selected service is fee-exempt (i.e. an oil change on its own).
       ShopFee: repairs.some((r) => r.shopFee),
       State: 'Pending',
@@ -112,8 +120,9 @@ export const handler: APIGatewayProxyHandlerV2 = async (event) => {
       services: repairs.map((r) => r.label),
       scheduledWorkDate: body.scheduledWorkDate!,
       estimatedHours,
-      totalLow: body.estimate!.totalLow,
-      totalHigh: body.estimate!.totalHigh,
+      totalLow: quotedTotalLow,
+      totalHigh: quotedTotalHigh,
+      isMember,
     });
 
     return jsonResponse(event, 201, { recordId });
@@ -122,6 +131,61 @@ export const handler: APIGatewayProxyHandlerV2 = async (event) => {
     return jsonResponse(event, 500, { message: 'Failed to create booking' });
   }
 };
+
+type MembershipCheck =
+  | { status: 'none' }
+  | { status: 'verified'; customerName: string }
+  | { status: 'other-vehicle'; customerName: string; coveredVehicles: string[] }
+  | { status: 'unverified'; identifier: string };
+
+/** The site's member flag comes from the browser, so it's re-checked against Airtable/Square here, and
+ * member pricing only applies to a vehicle that's on the membership. A failed check never blocks the
+ * booking: it's booked at standard pricing and flagged for staff. */
+async function checkMembership(member: MemberCredentials | undefined, bookedVehicle: string): Promise<MembershipCheck> {
+  if (!hasValidCredentials(member)) return { status: 'none' };
+  const identifier = [member.email, member.phone].filter(Boolean).join(' / ');
+  try {
+    const result = await verifyMember(member);
+    if (result.active) {
+      const customerName = result.customerName ?? identifier;
+      return result.vehicles.some((v) => vehicleKeyOf(v) === bookedVehicle)
+        ? { status: 'verified', customerName }
+        : { status: 'other-vehicle', customerName, coveredVehicles: result.vehicles.map((v) => v.label) };
+    }
+  } catch (err) {
+    console.error('create-booking membership check failed', err);
+  }
+  return { status: 'unverified', identifier };
+}
+
+function membershipNotes(membership: MembershipCheck, estimate: RepairEstimate): string[] {
+  switch (membership.status) {
+    case 'verified':
+      return [
+        estimate.member
+          ? `*** MEMBER: ${membership.customerName}. Quoted parts only for covered labor ` +
+            `(member total $${estimate.member.totalLow}-$${estimate.member.totalHigh}, ` +
+            `standard $${estimate.totalLow}-$${estimate.totalHigh}). ***`
+          : `*** MEMBER: ${membership.customerName}. Quoted at standard pricing; apply covered labor at the shop. ***`,
+        '',
+      ];
+    case 'other-vehicle':
+      return [
+        `*** ${membership.customerName} is a member, but this vehicle isn't on their membership ` +
+          `(covered: ${membership.coveredVehicles.join(', ') || 'none listed'}), so it was quoted at standard ` +
+          'pricing. ***',
+        '',
+      ];
+    case 'unverified':
+      return [
+        `*** Customer said they're a member (${membership.identifier}) but it couldn't be verified, so this ` +
+          'was quoted at standard pricing. Check before starting work. ***',
+        '',
+      ];
+    default:
+      return [];
+  }
+}
 
 function badRequest(event: APIGatewayProxyEventV2, message: string) {
   return jsonResponse(event, 400, { message });

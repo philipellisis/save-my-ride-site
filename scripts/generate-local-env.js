@@ -29,6 +29,14 @@ const parameters = {
   AIRTABLE_API_KEY: env.AIRTABLE_API_KEY ?? '',
   AIRTABLE_AUTOWORK_BASE_ID: env.AIRTABLE_AUTOWORK_BASE_ID ?? '',
   AIRTABLE_AUTOWORK_TABLE_ID: env.AIRTABLE_AUTOWORK_TABLE_ID ?? '',
+  AIRTABLE_SUBSCRIPTIONS_TABLE_ID: env.AIRTABLE_SUBSCRIPTIONS_TABLE_ID ?? '',
+  SQUARE_ACCESS_TOKEN: env.SQUARE_ACCESS_TOKEN ?? '',
+  // Local dev defaults to Square's sandbox so test sign-ups never charge a real card.
+  SQUARE_ENVIRONMENT: env.SQUARE_ENVIRONMENT ?? 'sandbox',
+  SQUARE_APPLICATION_ID: env.SQUARE_APPLICATION_ID ?? '',
+  SQUARE_SUBSCRIPTION_PLAN_ID: env.SQUARE_SUBSCRIPTION_PLAN_ID ?? '',
+  SUBSCRIPTION_SIGNUP_FEE: env.SUBSCRIPTION_SIGNUP_FEE ?? '250',
+  SALES_TAX_RATE: env.SALES_TAX_RATE ?? '0',
   BEDROCK_MODEL_ID: env.BEDROCK_MODEL_ID ?? 'moonshotai.kimi-k2.5',
   TABLE_NAME: tableName,
   // Pinned to match samconfig.toml / template.yaml, which must deploy to us-east-1 (required for

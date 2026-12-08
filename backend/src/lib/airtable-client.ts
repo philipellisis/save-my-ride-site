@@ -1,6 +1,8 @@
 const AIRTABLE_API_BASE = 'https://api.airtable.com/v0';
+// Attachment uploads use a different host and take the file as base64 in the body (no public URL needed).
+const AIRTABLE_CONTENT_API_BASE = 'https://content.airtable.com/v0';
 
-interface AirtableRecord<T> {
+export interface AirtableRecord<T> {
   id: string;
   createdTime: string;
   fields: T;
@@ -21,6 +23,14 @@ function getConfig() {
   return { apiKey, baseId, tableId };
 }
 
+/** The Subscriptions table the Auto Work Portal enrolls members into. It's in the same base as Work. */
+export function subscriptionsTable(): { baseId: string; tableId: string } {
+  const { baseId } = getConfig();
+  const tableId = process.env.AIRTABLE_SUBSCRIPTIONS_TABLE_ID;
+  if (!tableId) throw new Error('Missing AIRTABLE_SUBSCRIPTIONS_TABLE_ID');
+  return { baseId, tableId };
+}
+
 async function airtableFetch<T>(path: string, init?: RequestInit): Promise<T> {
   const { apiKey } = getConfig();
   const res = await fetch(path, {
@@ -38,6 +48,50 @@ async function airtableFetch<T>(path: string, init?: RequestInit): Promise<T> {
   return (await res.json()) as T;
 }
 
+export async function listRecords<T>(
+  baseId: string,
+  tableId: string,
+  params: URLSearchParams
+): Promise<AirtableRecord<T>[]> {
+  const records: AirtableRecord<T>[] = [];
+  let offset: string | undefined;
+
+  do {
+    if (offset) params.set('offset', offset);
+    const data = await airtableFetch<AirtableListResponse<T>>(
+      `${AIRTABLE_API_BASE}/${baseId}/${tableId}?${params.toString()}`
+    );
+    records.push(...data.records);
+    offset = data.offset;
+  } while (offset);
+
+  return records;
+}
+
+export async function createRecord<T>(baseId: string, tableId: string, fields: T): Promise<AirtableRecord<T>> {
+  return airtableFetch<AirtableRecord<T>>(`${AIRTABLE_API_BASE}/${baseId}/${tableId}`, {
+    method: 'POST',
+    body: JSON.stringify({ fields }),
+  });
+}
+
+export async function uploadAttachment(
+  baseId: string,
+  recordId: string,
+  fieldName: string,
+  content: Buffer,
+  contentType: string,
+  filename: string
+): Promise<void> {
+  await airtableFetch<unknown>(
+    `${AIRTABLE_CONTENT_API_BASE}/${baseId}/${recordId}/${encodeURIComponent(fieldName)}/uploadAttachment`,
+    {
+      method: 'POST',
+      body: JSON.stringify({ contentType, file: content.toString('base64'), filename }),
+    }
+  );
+}
+
 export interface FutureWorkFields {
   ScheduledWorkDate?: string;
   QuotedHours?: number;
@@ -47,25 +101,12 @@ export interface FutureWorkFields {
 /** Fetches every Work record scheduled at or after now, paging through results. */
 export async function listFutureWorkRecords(): Promise<AirtableRecord<FutureWorkFields>[]> {
   const { baseId, tableId } = getConfig();
-  const records: AirtableRecord<FutureWorkFields>[] = [];
-  let offset: string | undefined;
-
-  do {
-    const params = new URLSearchParams();
-    params.set('filterByFormula', 'IS_AFTER({ScheduledWorkDate}, NOW())');
-    params.append('fields[]', 'ScheduledWorkDate');
-    params.append('fields[]', 'QuotedHours');
-    params.append('fields[]', 'State');
-    if (offset) params.set('offset', offset);
-
-    const data = await airtableFetch<AirtableListResponse<FutureWorkFields>>(
-      `${AIRTABLE_API_BASE}/${baseId}/${tableId}?${params.toString()}`
-    );
-    records.push(...data.records);
-    offset = data.offset;
-  } while (offset);
-
-  return records;
+  const params = new URLSearchParams();
+  params.set('filterByFormula', 'IS_AFTER({ScheduledWorkDate}, NOW())');
+  params.append('fields[]', 'ScheduledWorkDate');
+  params.append('fields[]', 'QuotedHours');
+  params.append('fields[]', 'State');
+  return listRecords<FutureWorkFields>(baseId, tableId, params);
 }
 
 export interface CreateWorkFields {
@@ -87,9 +128,6 @@ export interface CreateWorkFields {
 
 export async function createWorkRecord(fields: CreateWorkFields): Promise<string> {
   const { baseId, tableId } = getConfig();
-  const data = await airtableFetch<AirtableRecord<CreateWorkFields>>(`${AIRTABLE_API_BASE}/${baseId}/${tableId}`, {
-    method: 'POST',
-    body: JSON.stringify({ fields }),
-  });
-  return data.id;
+  const record = await createRecord(baseId, tableId, fields);
+  return record.id;
 }

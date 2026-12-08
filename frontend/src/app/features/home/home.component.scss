@@ -21,6 +21,28 @@
   }
 }
 
+.membership-pitch {
+  max-width: 852px;
+  margin: 0 auto 1.5rem;
+  text-align: center;
+
+  h2 {
+    margin-top: 0;
+  }
+
+  p {
+    color: var(--color-muted);
+    line-height: 1.5;
+  }
+}
+
+@media (max-width: 900px) {
+  .membership-pitch {
+    margin-left: 1.5rem;
+    margin-right: 1.5rem;
+  }
+}
+
 .info-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));

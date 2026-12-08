@@ -32,11 +32,12 @@ export interface EstimateInput {
   year: number;
   make: string;
   model: string;
-  /** One entry per selected service, with the shop's typical labor hours for that job on its own. */
+  /** One entry per selected catalog service (never "other"), with the shop's typical labor hours for that job on its own. */
   repairs: Array<{ label: string; baselineHours: number }>;
-  /** True when the customer picked "not sure" and described the work themselves (no catalog repair). */
-  isFreeform: boolean;
-  freeformDescription?: string;
+  /** The customer's own description of work that isn't in the catalog, set when they picked "other". */
+  otherWork?: string;
+  /** Optional extra context about the selected services, when they didn't pick "other". */
+  additionalDetails?: string;
   shopRatePerHour: number;
 }
 
@@ -55,17 +56,7 @@ export async function getAiRepairEstimate(input: EstimateInput): Promise<RawRepa
   if (!modelId) throw new Error('Missing BEDROCK_MODEL_ID env var');
 
   const vehicleDesc = `${input.year} ${input.make} ${input.model}`;
-  const details = input.freeformDescription?.trim();
-  const jobList = input.repairs
-    .map((r) => `- ${r.label} (typical shop baseline: ${r.baselineHours} labor hours on its own)`)
-    .join('\n');
-  const multiple = input.repairs.length > 1;
-  const requested = multiple
-    ? `Requested repairs (all done in one visit; account for overlapping labor such as shared disassembly rather than just adding each job's hours together):\n${jobList}`
-    : `Requested repair:\n${jobList}`;
-  const repairDesc = input.isFreeform
-    ? `Customer's own description of the requested work: "${details}"`
-    : requested + (details ? `\nAdditional details from the customer: "${details}"` : '');
+  const repairDesc = describeRequestedWork(input);
 
   const basePrompt =
     'You are a service advisor assistant for Save My Ride, an auto repair shop in Willoughby, Ohio. ' +
@@ -80,6 +71,26 @@ export async function getAiRepairEstimate(input: EstimateInput): Promise<RawRepa
   return getEstimateViaToolUse(modelId, basePrompt, messages).catch(() =>
     getEstimateViaJsonPrompt(modelId, basePrompt, messages)
   );
+}
+
+/** The "what's being asked for" part of the prompt: the ticked services and/or the customer's "other" work. */
+function describeRequestedWork(input: EstimateInput): string {
+  const otherWork = input.otherWork?.trim();
+  if (input.repairs.length === 0) {
+    return `Customer's own description of the requested work: "${otherWork}"`;
+  }
+
+  const jobList = input.repairs
+    .map((r) => `- ${r.label} (typical shop baseline: ${r.baselineHours} labor hours on its own)`)
+    .concat(otherWork ? [`- Other work, in the customer's words: "${otherWork}"`] : [])
+    .join('\n');
+  const multiple = input.repairs.length > 1 || !!otherWork;
+  const requested = multiple
+    ? `Requested repairs (all done in one visit; account for overlapping labor such as shared disassembly rather than just adding each job's hours together):\n${jobList}`
+    : `Requested repair:\n${jobList}`;
+
+  const details = input.additionalDetails?.trim();
+  return requested + (details ? `\nAdditional details from the customer: "${details}"` : '');
 }
 
 /** Preferred path: Converse tool-use, for models/providers that support it (e.g. Claude on Bedrock). */

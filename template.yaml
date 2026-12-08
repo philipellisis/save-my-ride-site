@@ -26,6 +26,33 @@ Parameters:
     NoEcho: true
     Default: ''
     Description: Discord channel webhook URL for new-booking notifications. Leave empty to disable.
+  AirtableSubscriptionsTableId:
+    Type: String
+    Description: >-
+      Airtable table id for the Subscriptions table (same base as Work) that the Auto Work Portal enrolls
+      members into. Online sign-ups are recorded there too.
+  SquareAccessToken:
+    Type: String
+    NoEcho: true
+    Description: Square access token (same account as the Auto Work Portal).
+  SquareEnvironment:
+    Type: String
+    Default: production
+    AllowedValues: [production, sandbox]
+    Description: Which Square environment the token, application id, and plan id belong to.
+  SquareApplicationId:
+    Type: String
+    Description: Square application id (public). The browser needs it to show the Web Payments card form.
+  SquareSubscriptionPlanId:
+    Type: String
+    Description: Square catalog id of the membership subscription plan (same as the portal's).
+  SubscriptionSignupFee:
+    Type: String
+    Default: '250'
+    Description: Option A enrollment fee in dollars, before tax (same as the portal's setting).
+  SalesTaxRate:
+    Type: String
+    Description: Sales tax percent added to the enrollment fee, e.g. 8 (same as the portal's setting).
   DomainName:
     Type: String
     Default: save-my-ride.com
@@ -46,6 +73,14 @@ Globals:
         AIRTABLE_API_KEY: !Ref AirtableApiKey
         AIRTABLE_AUTOWORK_BASE_ID: !Ref AirtableBaseId
         AIRTABLE_AUTOWORK_TABLE_ID: !Ref AirtableTableId
+        AIRTABLE_SUBSCRIPTIONS_TABLE_ID: !Ref AirtableSubscriptionsTableId
+        SQUARE_ACCESS_TOKEN: !Ref SquareAccessToken
+        SQUARE_ENVIRONMENT: !Ref SquareEnvironment
+        SQUARE_APPLICATION_ID: !Ref SquareApplicationId
+        SQUARE_SUBSCRIPTION_PLAN_ID: !Ref SquareSubscriptionPlanId
+        SUBSCRIPTION_SIGNUP_FEE: !Ref SubscriptionSignupFee
+        SALES_TAX_RATE: !Ref SalesTaxRate
+        DISCORD_WEBHOOK_URL: !Ref DiscordWebhookUrl
         TABLE_NAME: !Ref AppointmentsTable
 
 Resources:
@@ -178,9 +213,8 @@ Resources:
     Properties:
       CodeUri: backend/
       Handler: create-booking.handler
-      Environment:
-        Variables:
-          DISCORD_WEBHOOK_URL: !Ref DiscordWebhookUrl
+      # Re-verifies membership with Airtable + Square before recording member pricing.
+      Timeout: 20
       Policies:
         - DynamoDBCrudPolicy:
             TableName: !Ref AppointmentsTable
@@ -196,6 +230,92 @@ Resources:
           Properties:
             ApiId: !Ref HttpApi
             Path: /bookings
+            Method: options
+
+  GetMembershipPlanFunction:
+    Type: AWS::Serverless::Function
+    Metadata:
+      BuildMethod: esbuild
+      BuildProperties:
+        Minify: true
+        Target: es2022
+        Sourcemap: false
+        EntryPoints:
+          - src/handlers/get-membership-plan.ts
+    Properties:
+      CodeUri: backend/
+      Handler: get-membership-plan.handler
+      Events:
+        Api:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref HttpApi
+            Path: /membership
+            Method: get
+        Preflight:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref HttpApi
+            Path: /membership
+            Method: options
+
+  CreateMembershipFunction:
+    Type: AWS::Serverless::Function
+    Metadata:
+      BuildMethod: esbuild
+      BuildProperties:
+        Minify: true
+        Target: es2022
+        Sourcemap: false
+        EntryPoints:
+          - src/handlers/create-membership.ts
+    Properties:
+      CodeUri: backend/
+      Handler: create-membership.handler
+      # Customer, card, fee, subscription, Airtable row, and agreement upload all happen in sequence.
+      Timeout: 30
+      Policies:
+        # Rate limiter counters.
+        - DynamoDBCrudPolicy:
+            TableName: !Ref AppointmentsTable
+      Events:
+        Api:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref HttpApi
+            Path: /membership
+            Method: post
+
+  VerifyMembershipFunction:
+    Type: AWS::Serverless::Function
+    Metadata:
+      BuildMethod: esbuild
+      BuildProperties:
+        Minify: true
+        Target: es2022
+        Sourcemap: false
+        EntryPoints:
+          - src/handlers/verify-membership.ts
+    Properties:
+      CodeUri: backend/
+      Handler: verify-membership.handler
+      Timeout: 20
+      Policies:
+        # Rate limiter counters.
+        - DynamoDBCrudPolicy:
+            TableName: !Ref AppointmentsTable
+      Events:
+        Api:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref HttpApi
+            Path: /membership/verify
+            Method: post
+        Preflight:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref HttpApi
+            Path: /membership/verify
             Method: options
 
   # ---------- Static site hosting ----------

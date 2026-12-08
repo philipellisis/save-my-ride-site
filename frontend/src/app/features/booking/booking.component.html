@@ -37,6 +37,35 @@
     <form class="card" [formGroup]="vehicleForm" (ngSubmit)="submitVehicleStep()">
       <h2>Tell us about your vehicle</h2>
 
+      @if (member(); as m) {
+        @if (m.vehicles.length > 0) {
+          <div class="member-vehicles">
+            <span class="muted small">Your member vehicles:</span>
+            @for (v of m.vehicles; track v.label) {
+              <button
+                type="button"
+                class="vehicle-chip"
+                [class.selected]="isCurrentVehicle(v)"
+                (click)="useMemberVehicle(v)"
+              >
+                {{ v.label }}
+              </button>
+            }
+          </div>
+        }
+      } @else {
+        <p class="muted small">
+          Member?
+          <button type="button" class="link-btn" (click)="showVehicleLogin.set(!showVehicleLogin())">
+            Log in with your phone or email
+          </button>
+          to pick your car and get member pricing.
+        </p>
+        @if (showVehicleLogin()) {
+          <app-member-verify (verified)="showVehicleLogin.set(false)" />
+        }
+      }
+
       <div class="field-row">
         <label>
           Year
@@ -63,7 +92,7 @@
         </label>
       </div>
 
-      @if (!isOtherRepair) {
+      @if (!isUnsure) {
         <fieldset class="service-list">
           <legend>What does it need? <span class="muted">(select all that apply)</span></legend>
           @for (repair of visibleRepairs(); track repair.key) {
@@ -76,12 +105,18 @@
               {{ repair.label }}
             </label>
           }
+          <label class="service-option">
+            <input type="checkbox" [checked]="isSelected(otherKey)" (change)="toggleRepair(otherKey)" />
+            Other <span class="muted">(describe it below)</span>
+          </label>
         </fieldset>
       }
 
       <label class="full">
-        @if (isOtherRepair) {
+        @if (isUnsure) {
           Describe what you need
+        } @else if (needsDescription()) {
+          Describe the other work you need <span class="required">(required)</span>
         } @else {
           Additional details <span class="muted">(optional)</span>
         }
@@ -90,7 +125,7 @@
           rows="3"
           maxlength="500"
           [placeholder]="
-            isOtherRepair
+            needsDescription()
               ? 'Tell us what\'s going on with your vehicle...'
               : 'Anything else we should know? Symptoms, noises, past work, etc.'
           "
@@ -110,13 +145,80 @@
   @if (step() === 'estimate' && estimate(); as est) {
     <div class="card estimate-card">
       <h2>Your Estimate</h2>
-      <p class="price-range">{{ est.totalLow | currency }} &ndash; {{ est.totalHigh | currency }}</p>
+      @if (showMemberPrice()) {
+        <p class="member-badge">Member price</p>
+        <p class="price-range">{{ est.member.totalLow | currency }} &ndash; {{ est.member.totalHigh | currency }}</p>
+        <p class="muted">
+          <s>{{ est.totalLow | currency }} &ndash; {{ est.totalHigh | currency }}</s> standard price.
+          @if (est.member.coverage === 'all') {
+            Labor is included with your membership. You pay for parts only.
+          } @else {
+            Labor on the covered work is included with your membership. Some of this work isn't covered.
+          }
+        </p>
+      } @else {
+        <p class="price-range">{{ est.totalLow | currency }} &ndash; {{ est.totalHigh | currency }}</p>
+        @if (quotedVehicleCovered()) {
+          <p class="muted">Labor for this work isn't covered by the membership, so this is the standard price.</p>
+        } @else if (member()) {
+          <p class="muted">
+            Your {{ quotedVehicleLabel() }} isn't on your membership, so this is the standard price. If it is,
+            <button type="button" class="link-btn" (click)="backTo('vehicle')">go back</button> and pick it from your
+            member vehicles.
+          </p>
+        }
+      }
       <p class="muted">Estimated time: about {{ est.estimatedHours }} hour(s)</p>
       <p class="explanation">{{ est.explanation }}</p>
       <p class="fine-print">
         This estimate does not include tax or shop fees. It's based on typical jobs for this vehicle; final
         pricing is confirmed at the shop.
       </p>
+
+      @if (!quotedVehicleCovered() && memberSavings() > 0) {
+        <div class="member-offer">
+          @if (member()) {
+            <h3>Add your {{ quotedVehicleLabel() }} to your membership and save {{ memberSavings() | currency }}</h3>
+          } @else {
+            <h3>Save {{ memberSavings() | currency }} on this job with a membership</h3>
+          }
+          <p>
+            Members pay <strong>{{ est.member.totalLow | currency }} &ndash; {{ est.member.totalHigh | currency }}</strong>
+            for this job.
+            {{
+              est.member.coverage === 'all'
+                ? 'Labor is included, so you pay for parts only.'
+                : 'Labor on the covered work is included.'
+            }}
+            @if (plan(); as p) {
+              Each car's membership is <strong>{{ p.monthlyPrice | currency }}/month</strong> plus tax.
+            }
+            It also includes a monthly interior cleaning and a yearly Fluid Film undercoating.
+          </p>
+          <p><strong>Want to subscribe and save?</strong></p>
+          <div class="member-offer-actions">
+            <a class="btn" routerLink="/membership" [queryParams]="membershipQueryParams()" target="_blank" rel="noopener">
+              {{ member() ? 'Yes, add this car' : 'Yes, become a member' }}
+            </a>
+            @if (!member()) {
+              <button type="button" class="link-btn" (click)="showMemberVerify.set(!showMemberVerify())">
+                Already a member?
+              </button>
+            }
+          </div>
+          <p class="muted small">Sign-up opens in a new tab. This quote switches to member pricing once you've joined.</p>
+          @if (showMemberVerify()) {
+            <app-member-verify (verified)="showMemberVerify.set(false)" />
+          }
+        </div>
+      }
+
+      @if (member()) {
+        <p class="muted small">
+          Logged in as a member.
+          <button type="button" class="link-btn" (click)="logOutMember()">Log out</button>
+        </p>
+      }
 
       <div class="actions">
         <button type="button" class="btn btn-secondary" (click)="backTo('vehicle')">Back</button>
@@ -159,11 +261,11 @@
         <strong>{{ slot.dayLabel }} at {{ slot.label }}</strong><br />
         {{ vehicleForm.controls.year.value }} {{ vehicleForm.controls.make.value }}
         {{ vehicleForm.controls.model.value }}<br />
-        @if (!isOtherRepair) {
+        @if (!isUnsure) {
           {{ selectedRepairLabels().join(', ') }}<br />
         }
-        Estimated total: {{ estimate()?.totalLow | currency }} &ndash; {{ estimate()?.totalHigh | currency }}
-        <span class="muted">(before tax and shop fees)</span>
+        Estimated total: {{ quotedTotal()?.low | currency }} &ndash; {{ quotedTotal()?.high | currency }}
+        <span class="muted">({{ showMemberPrice() ? 'member price, ' : '' }}before tax and shop fees)</span>
       </p>
 
       <label class="full">

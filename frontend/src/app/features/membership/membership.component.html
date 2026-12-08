@@ -1,0 +1,205 @@
+<section class="membership">
+  @if (result(); as done) {
+    <div class="card success-card">
+      <h1>Welcome to the membership, {{ done.firstName }}!</h1>
+      <p>
+        Your membership is active ({{ done.commitment }}). Covered labor is included from today. You only pay for
+        parts and materials.
+      </p>
+      @if (done.signupFeeCharged > 0) {
+        <p class="muted">Enrollment fee charged: {{ done.signupFeeCharged | currency }} (including tax).</p>
+      }
+      <p class="muted">Square emails your receipts. Your monthly charge renews automatically until you cancel.</p>
+
+      <button type="button" class="btn btn-secondary" (click)="downloadAgreement()">
+        Download your signed agreement
+      </button>
+
+      @if (fromQuote()) {
+        <p class="return-note">
+          <strong>Your quote in the other tab now shows member pricing.</strong> Switch back to it to finish booking.
+        </p>
+      } @else {
+        <a routerLink="/schedule" class="btn">Schedule a Repair</a>
+      }
+    </div>
+  } @else {
+    <header class="intro">
+      <h1>Vehicle Care Membership</h1>
+      @if (plan(); as p) {
+        <p class="price">{{ p.monthlyPrice | currency }}<span>/month plus tax</span></p>
+      }
+      <p>One membership covers one vehicle. Here's what it includes:</p>
+      <ul class="benefits">
+        <li><strong>Labor included on covered repairs and maintenance.</strong> You pay for parts only.</li>
+        <li>Oil changes, brakes, suspension, exhaust, cooling, electrical, tires, diagnostics, and more</li>
+        <li>One basic interior cleaning every month</li>
+        <li>One Fluid Film undercoating application every year (labor included)</li>
+        <li>Coverage starts immediately, with no waiting period</li>
+      </ul>
+      <p class="muted">
+        Major engine, transmission, and body work isn't covered. The full list is in the agreement below.
+      </p>
+    </header>
+
+    @if (membership.member(); as member) {
+      <div class="card notice">
+        <strong>You're logged in as a member.</strong>
+        @if (member.vehicles.length > 0) {
+          Covered vehicles: {{ vehicleLabels(member) }}.
+        }
+        Quotes for these show member pricing. Each additional car is its own membership. Add one below.
+        <button type="button" class="link-btn" (click)="logOut()">Log out</button>
+      </div>
+    } @else {
+      <div class="card notice">
+        Already a member?
+        <button type="button" class="link-btn" (click)="showVerify.set(!showVerify())">
+          Log in with your phone or email
+        </button>
+        to see member pricing on your quotes or add another car.
+        @if (showVerify()) {
+          <app-member-verify (verified)="onLoggedIn()" />
+        }
+      </div>
+    }
+
+    @if (loadError()) {
+      <div class="alert">{{ loadError() }}</div>
+    }
+
+    @if (plan(); as p) {
+      <form class="card signup" [formGroup]="form" (ngSubmit)="submit()">
+        <h2>{{ membership.member() ? 'Add another vehicle' : 'Sign up' }}</h2>
+
+        <fieldset>
+          <legend>About you</legend>
+          <div class="field-row">
+            <label [class.invalid]="isInvalid('firstName')">
+              First name
+              <input formControlName="firstName" autocomplete="given-name" />
+            </label>
+            <label [class.invalid]="isInvalid('lastName')">
+              Last name
+              <input formControlName="lastName" autocomplete="family-name" />
+            </label>
+          </div>
+          <div class="field-row">
+            <label [class.invalid]="isInvalid('email')">
+              Email <span class="muted">(receipts go here)</span>
+              <input type="email" formControlName="email" autocomplete="email" />
+            </label>
+            <label [class.invalid]="isInvalid('phone')">
+              Phone
+              <input type="tel" formControlName="phone" autocomplete="tel" placeholder="(440) 555-0100" />
+            </label>
+          </div>
+        </fieldset>
+
+        <fieldset>
+          <legend>Covered vehicle</legend>
+          <div class="field-row">
+            <label>
+              Year
+              <select formControlName="vehicleYear">
+                @for (year of years; track year) {
+                  <option [ngValue]="year">{{ year }}</option>
+                }
+              </select>
+            </label>
+            <label [class.invalid]="isInvalid('vehicleMake')">
+              Make
+              <input formControlName="vehicleMake" list="member-makes" placeholder="e.g. Honda" />
+              <datalist id="member-makes">
+                @for (make of commonMakes; track make) {
+                  <option [value]="make"></option>
+                }
+              </datalist>
+            </label>
+            <label [class.invalid]="isInvalid('vehicleModel')">
+              Model
+              <input formControlName="vehicleModel" placeholder="e.g. Civic" />
+            </label>
+          </div>
+          <div class="field-row">
+            <label [class.invalid]="isInvalid('vin')">
+              VIN <span class="muted">(optional)</span>
+              <input formControlName="vin" maxlength="17" />
+            </label>
+            <label [class.invalid]="isInvalid('mileage')">
+              Current mileage <span class="muted">(optional)</span>
+              <input type="number" formControlName="mileage" min="0" step="1" />
+            </label>
+          </div>
+        </fieldset>
+
+        <fieldset>
+          <legend>Enrollment option</legend>
+          <div class="options">
+            <button type="button" class="option" [class.selected]="option() === 'B'" (click)="setOption('B')">
+              <strong>Option B: No enrollment fee</strong>
+              <span>
+                12-month commitment, then month to month. Canceling in the first 12 months carries a one-time
+                {{ p.signupFee | currency }} early termination fee.
+              </span>
+            </button>
+            <button type="button" class="option" [class.selected]="option() === 'A'" (click)="setOption('A')">
+              <strong>Option A: Pay {{ p.signupFee | currency }} enrollment fee</strong>
+              <span>Plus {{ p.signupFeeTax | currency }} tax. Month to month, so you can cancel anytime with no fee.</span>
+            </button>
+          </div>
+        </fieldset>
+
+        <fieldset>
+          <legend>Membership agreement</legend>
+          <p class="muted">Please read the full agreement. It fills in with your details as you type.</p>
+          <div class="agreement-preview" [innerHTML]="agreementHtml()"></div>
+
+          <div class="field-row">
+            <label [class.invalid]="isInvalid('initials')">
+              Your initials (confirming Option {{ option() }})
+              <input formControlName="initials" maxlength="6" autocomplete="off" />
+            </label>
+            <label [class.invalid]="form.controls.signatureName.touched && !signatureMatches()">
+              Type your full name to sign
+              <input formControlName="signatureName" class="signature-input" autocomplete="off" />
+            </label>
+          </div>
+
+          <label class="check" [class.invalid]="isInvalid('agreedToTerms')">
+            <input type="checkbox" formControlName="agreedToTerms" />
+            I have read and agree to this Membership Agreement and agree to sign it electronically.
+          </label>
+          <label class="check" [class.invalid]="isInvalid('authorizedRecurringCharges')">
+            <input type="checkbox" formControlName="authorizedRecurringCharges" />
+            I authorize Save My Ride to charge my card {{ p.monthlyPrice | currency }} plus applicable tax every month
+            until I cancel{{ option() === 'A' ? ', and the ' + (p.signupFee + p.signupFeeTax | currency) + ' enrollment fee today' : '' }}.
+          </label>
+        </fieldset>
+
+        <fieldset>
+          <legend>Payment</legend>
+          <div #cardContainer class="card-container"></div>
+          @if (!cardReady() && !loadError()) {
+            <p class="muted">Loading secure payment form…</p>
+          }
+          @let due = dueToday(p);
+          <p class="due">
+            Due today: first month {{ due.month | currency }} plus tax
+            @if (due.fee > 0) {
+              + enrollment fee {{ due.fee | currency }}
+            }
+          </p>
+        </fieldset>
+
+        @if (errorMessage()) {
+          <div class="alert">{{ errorMessage() }}</div>
+        }
+
+        <button type="submit" class="btn submit" [disabled]="submitting() || !cardReady()">
+          {{ submitting() ? 'Signing you up…' : 'Sign & Join' }}
+        </button>
+      </form>
+    }
+  }
+</section>
