@@ -1,0 +1,120 @@
+<section class="pay">
+  @if (result(); as done) {
+    <div class="card success-card">
+      <h1>Thank you!</h1>
+      <p>
+        We received your payment of <strong>{{ done.payment.amountCharged | currency }}</strong> for your
+        {{ done.job.vehicle }}.
+      </p>
+      @if (done.payment.paidInFull) {
+        <p class="muted">Your bill is paid in full.</p>
+      } @else {
+        <p class="muted">{{ done.payment.remaining | currency }} is still due.</p>
+      }
+      @if (done.payment.receiptUrl) {
+        <a class="btn btn-secondary" [href]="done.payment.receiptUrl" target="_blank" rel="noopener">View your receipt</a>
+      }
+      @if (!membership.member()) {
+        <p class="member-nudge">
+          Save on your next visit: members pay for parts only on covered repairs and maintenance.
+          <a routerLink="/membership">See the membership</a>
+        </p>
+      }
+      <button type="button" class="link-btn" (click)="startOver()">Pay another bill</button>
+    </div>
+  } @else {
+    <h1>Pay a Bill</h1>
+    <p class="muted">Search with part of your name or your car, then pick your bill from the list.</p>
+
+    <form class="card" [formGroup]="lookupForm" (ngSubmit)="search()">
+      <label>
+        Your name or car
+        <input
+          formControlName="query"
+          type="search"
+          enterkeyhint="search"
+          placeholder="e.g. Smith, Civic or 2015 Honda"
+        />
+      </label>
+      <button type="submit" class="btn" [disabled]="searching()">
+        {{ searching() ? 'Searching…' : 'Find my bill' }}
+      </button>
+    </form>
+
+    @if (errorMessage()) {
+      <div class="alert">{{ errorMessage() }}</div>
+    }
+
+    @if (jobs(); as list) {
+      @if (list.length === 0) {
+        <div class="card empty">
+          <p>We couldn’t find an unpaid bill matching that.</p>
+          <p class="muted">
+            Try just your first or last name, or just the make (like “Honda”) or model (like “Civic”). Still stuck?
+            Call us at <a href="tel:14403363788">(440) 336-3788</a>.
+          </p>
+        </div>
+      } @else {
+        @if (list.length > 1) {
+          <h2>{{ list.length }} bills found. Select the one you want to pay.</h2>
+        }
+        <div class="jobs">
+          @for (job of list; track job.id) {
+            <button
+              type="button"
+              class="job"
+              [class.selected]="selectedJob()?.id === job.id"
+              (click)="selectJob(job)"
+            >
+              <strong>{{ job.vehicle }}</strong>
+              <span>{{ job.customerLabel }}</span>
+              @if (job.scheduledWorkDate) {
+                <span class="muted">Appointment {{ job.scheduledWorkDate | date: 'MMM d, y' }}</span>
+              }
+              <span class="balance">{{ job.balance | currency }} due</span>
+            </button>
+          }
+        </div>
+
+        @if (selectedJob(); as job) {
+          <div class="card pay-panel">
+            <h2>{{ job.vehicle }}</h2>
+            <dl class="breakdown">
+              <dt>Quoted amount</dt>
+              <dd>{{ job.subtotal | currency }}</dd>
+              <dt>Sales tax ({{ taxRate() }}%)</dt>
+              <dd>{{ job.tax | currency }}</dd>
+              <dt>Total</dt>
+              <dd>{{ job.total | currency }}</dd>
+              @if (job.alreadyPaid > 0) {
+                <dt>Already paid</dt>
+                <dd>−{{ job.alreadyPaid | currency }}</dd>
+              }
+              <dt class="due">Balance due</dt>
+              <dd class="due">{{ job.balance | currency }}</dd>
+            </dl>
+
+            @if (job.paymentInProgressAtShop) {
+              <div class="alert">
+                A payment for this job is in progress at the shop right now. Please check with us before paying
+                online.
+              </div>
+            } @else {
+              <div #cardContainer class="card-container"></div>
+              @if (!cardReady() && !cardError()) {
+                <p class="muted">Loading secure payment form…</p>
+              }
+              @if (cardError()) {
+                <div class="alert">{{ cardError() }}</div>
+              }
+              <button type="button" class="btn pay-btn" [disabled]="paying() || !cardReady()" (click)="pay()">
+                {{ paying() ? 'Processing…' : 'Pay ' + (job.balance | currency) }}
+              </button>
+              <p class="muted small">Payments are processed securely by Square.</p>
+            }
+          </div>
+        }
+      }
+    }
+  }
+</section>

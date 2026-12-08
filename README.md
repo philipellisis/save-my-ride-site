@@ -109,6 +109,27 @@ portal's Subscriptions screen no matter where they signed up.
 The agreement wording follows the portal's `agreement.md` (version 3.0). If the terms change, update
 `shared/membership-agreement.html` along with the portal's copy.
 
+## Online bill pay
+
+`/pay` lets any customer pay a job online. One search box takes any part of a name or car ("smi", "civic",
+"2015 honda"). Each word is matched against the Work table's `CustomerName`, `Year`, `Make` and `Model`. A job
+is listed if any word hits, and the best matches come first. Only jobs that aren't `Paid` or `Archived` and
+still have a balance are searched, up to 15 results. Each result shows only a masked name ("Jane S."), the
+car, the appointment date and the amounts, and the customer picks the one they're paying.
+
+The money follows the Auto Work Portal's job board exactly:
+- `QuotedAmount` is the pre-tax, all-inclusive price.
+- The total due is `QuotedAmount` plus `SALES_TAX_RATE`. Square doesn't add tax to API charges.
+- The balance is the total due minus `AmountPaid + TaxesPaid`.
+
+`POST /pay` works out that balance on the server from Airtable and charges it with the Square card
+form. It then splits the charge back into subtotal + tax, adds it to `AmountPaid`/`TaxesPaid`, and
+checks `Paid` + `Archived` once the job is paid in full. It also appends a "Paid online" line with the
+Square payment id to `Notes` and posts to Discord. Guard rails:
+- A per-job lock in DynamoDB stops double charges.
+- A job with a Terminal checkout in progress at the shop can't be paid online.
+- If the balance changed since the customer looked, nothing is charged and they're shown the new amount.
+
 ## Deploying
 
 See [DEPLOYMENT.md](DEPLOYMENT.md) for the full first-time setup (Bedrock model access, SAM

@@ -1,0 +1,140 @@
+.pay {
+  max-width: 640px;
+  margin: 2rem auto;
+  padding: 0 1.25rem 3rem;
+}
+
+.card + .card,
+.card + .jobs,
+.jobs + .card {
+  margin-top: 1rem;
+}
+
+form label {
+  margin-bottom: 1rem;
+}
+
+label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+input {
+  font-size: 1rem;
+  padding: 0.6rem 0.7rem;
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  font-family: inherit;
+}
+
+.alert {
+  background: #fdecea;
+  color: #922b21;
+  border: 1px solid #f5c6c1;
+  border-radius: 8px;
+  padding: 0.75rem 1rem;
+  margin: 1rem 0;
+}
+
+.empty {
+  margin-top: 1rem;
+}
+
+.jobs {
+  display: grid;
+  gap: 0.75rem;
+  margin-top: 1rem;
+}
+
+.job {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 0.25rem 1rem;
+  text-align: left;
+  padding: 1rem 1.25rem;
+  border: 2px solid var(--color-border);
+  border-radius: 10px;
+  background: #fff;
+  cursor: pointer;
+  font-size: 1rem;
+
+  .balance {
+    grid-row: 1 / span 3;
+    grid-column: 2;
+    align-self: center;
+    font-weight: 700;
+  }
+
+  &.selected {
+    border-color: var(--color-accent);
+    background: #fdf3f1;
+  }
+}
+
+.pay-panel h2 {
+  margin-top: 0;
+}
+
+.breakdown {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 0.35rem 1rem;
+  margin: 0 0 1.25rem;
+
+  dd {
+    margin: 0;
+    text-align: right;
+  }
+
+  .due {
+    font-weight: 700;
+    font-size: 1.1rem;
+    border-top: 1px solid var(--color-border);
+    padding-top: 0.35rem;
+  }
+}
+
+.card-container {
+  min-height: 90px;
+}
+
+.pay-btn {
+  width: 100%;
+}
+
+.success-card {
+  text-align: center;
+
+  .btn {
+    margin: 0.5rem 0 1rem;
+  }
+}
+
+.member-nudge {
+  background: var(--color-bg);
+  border-radius: 8px;
+  padding: 0.75rem 1rem;
+}
+
+.link-btn {
+  background: none;
+  border: none;
+  padding: 0;
+  color: var(--color-accent-dark);
+  text-decoration: underline;
+  cursor: pointer;
+  font-size: inherit;
+  font-family: inherit;
+}
+
+.muted {
+  color: var(--color-muted);
+  font-weight: 400;
+}
+
+.small {
+  font-size: 0.85rem;
+}

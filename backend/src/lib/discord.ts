@@ -99,6 +99,23 @@ export async function notifyNewMember(m: MemberNotification): Promise<void> {
   await postToDiscord(lines.join('\n'));
 }
 
+export interface PaymentNotification {
+  customerName: string;
+  vehicle: string;
+  amount: number;
+  paidInFull: boolean;
+  remaining: number;
+}
+
+/** Posts a "payment received" message after a customer pays a bill online. */
+export async function notifyOnlinePayment(p: PaymentNotification): Promise<void> {
+  const status = p.paidInFull ? 'paid in full' : `$${p.remaining.toFixed(2)} still due`;
+  await postToDiscord(
+    `**💳 Online payment received**\n**Customer:** ${p.customerName}\n**Vehicle:** ${p.vehicle}\n` +
+      `**Amount:** $${p.amount.toFixed(2)} (${status})`
+  );
+}
+
 /** Something needs a person to fix it by hand, e.g. a member was enrolled in Square but Airtable rejected
  * the record. The signed agreement can ride along as a file so it's never lost. */
 export async function notifyStaffAlert(message: string, attachment?: DiscordFile): Promise<void> {

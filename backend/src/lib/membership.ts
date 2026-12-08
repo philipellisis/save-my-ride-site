@@ -5,14 +5,9 @@ import {
   uploadAttachment,
   type AirtableRecord,
 } from './airtable-client';
-import {
-  getShopLocationId,
-  getSubscription,
-  getSubscriptionPlan,
-  isSubscriptionCurrent,
-  squareEnvironment,
-} from './square';
+import { getSquareWebConfig, getSubscription, getSubscriptionPlan, isSubscriptionCurrent } from './square';
 import { AGREEMENT_VERSION } from './agreement';
+import { salesTaxRate } from './tax';
 import type { MemberCredentials, MemberVehicle, MembershipPlanResponse } from '../types/domain';
 
 // Field names in the Subscriptions table. They must match the Auto Work Portal's
@@ -60,22 +55,18 @@ export function signupFee(): number {
  * direct card charge with no tax settings of its own, so the shop's sales tax rate (a percent, e.g. 8)
  * is added here. Same math as the portal. */
 export function signupFeeTax(): number {
-  const rate = Number(process.env.SALES_TAX_RATE ?? '0');
-  return Number.isFinite(rate) ? Math.round(signupFee() * rate) / 100 : 0;
+  return Math.round(signupFee() * salesTaxRate()) / 100;
 }
 
 export async function getMembershipPlan(): Promise<MembershipPlanResponse> {
-  const applicationId = process.env.SQUARE_APPLICATION_ID;
-  if (!applicationId) throw new Error('Missing SQUARE_APPLICATION_ID env var');
-
-  const [plan, locationId] = await Promise.all([getSubscriptionPlan(), getShopLocationId()]);
+  const [plan, square] = await Promise.all([getSubscriptionPlan(), getSquareWebConfig()]);
   return {
     name: plan.name,
     monthlyPrice: plan.monthlyPrice,
     signupFee: signupFee(),
     signupFeeTax: signupFeeTax(),
     agreementVersion: AGREEMENT_VERSION,
-    square: { applicationId, locationId, environment: squareEnvironment() },
+    square,
   };
 }
 

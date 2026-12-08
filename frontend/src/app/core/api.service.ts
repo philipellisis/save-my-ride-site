@@ -3,6 +3,8 @@ import { HttpClient } from '@angular/common/http';
 import { firstValueFrom } from 'rxjs';
 import { ConfigService } from './config.service';
 import type {
+  BillLookupRequest,
+  BillLookupResponse,
   BookingRequest,
   EstimateRequest,
   MemberCredentials,
@@ -10,6 +12,8 @@ import type {
   MembershipPlan,
   MembershipSignupRequest,
   MembershipSignupResult,
+  PayBillRequest,
+  PayBillResult,
   RepairEstimate,
   ScheduleResponse,
 } from './models';
@@ -45,5 +49,13 @@ export class ApiService {
 
   createMembership(request: MembershipSignupRequest): Promise<MembershipSignupResult> {
     return firstValueFrom(this.http.post<MembershipSignupResult>(`${this.config.apiBaseUrl}/membership`, request));
+  }
+
+  lookupBill(request: BillLookupRequest): Promise<BillLookupResponse> {
+    return firstValueFrom(this.http.post<BillLookupResponse>(`${this.config.apiBaseUrl}/pay/lookup`, request));
+  }
+
+  payBill(request: PayBillRequest): Promise<PayBillResult> {
+    return firstValueFrom(this.http.post<PayBillResult>(`${this.config.apiBaseUrl}/pay`, request));
   }
 }

@@ -165,6 +165,19 @@ export function getShopLocationId(): Promise<string> {
   return locationCache;
 }
 
+/** The public values the browser's Web Payments card form needs. */
+export interface SquareWebConfig {
+  applicationId: string;
+  locationId: string;
+  environment: SquareEnvironment;
+}
+
+export async function getSquareWebConfig(): Promise<SquareWebConfig> {
+  const applicationId = process.env.SQUARE_APPLICATION_ID;
+  if (!applicationId) throw new Error('Missing SQUARE_APPLICATION_ID env var');
+  return { applicationId, locationId: await getShopLocationId(), environment: squareEnvironment() };
+}
+
 // ---------- Customers ----------
 
 export interface NewCustomerInput {
@@ -249,6 +262,31 @@ export async function chargeCardOnFile(
     autocomplete: true,
   });
   return { id: res.payment.id, status: res.payment.status };
+}
+
+export interface TokenPayment extends CardPayment {
+  receiptUrl?: string;
+}
+
+/** A one-time charge to a card entered in the Web Payments form. Nothing is saved on file. Square's tax
+ * settings don't apply to API payments, so `amountDollars` must already include tax. */
+export async function chargeCardToken(
+  cardToken: string,
+  locationId: string,
+  amountDollars: number,
+  referenceId: string,
+  note: string
+): Promise<TokenPayment> {
+  const res = await squarePost<{ payment: { id: string; status: string; receipt_url?: string } }>('/v2/payments', {
+    idempotency_key: randomUUID(),
+    source_id: cardToken,
+    location_id: locationId,
+    amount_money: { amount: Math.round(amountDollars * 100), currency: 'USD' },
+    reference_id: referenceId,
+    note: note.slice(0, 500),
+    autocomplete: true,
+  });
+  return { id: res.payment.id, status: res.payment.status, receiptUrl: res.payment.receipt_url };
 }
 
 export async function refundPayment(paymentId: string, amountDollars: number, reason: string): Promise<string> {

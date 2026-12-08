@@ -75,6 +75,30 @@ export async function createRecord<T>(baseId: string, tableId: string, fields: T
   });
 }
 
+/** The Work table: one record per car/job, shared with the Auto Work Portal. */
+export function workTable(): { baseId: string; tableId: string } {
+  const { baseId, tableId } = getConfig();
+  return { baseId, tableId };
+}
+
+export async function getRecord<T>(baseId: string, tableId: string, recordId: string): Promise<AirtableRecord<T>> {
+  return airtableFetch<AirtableRecord<T>>(
+    `${AIRTABLE_API_BASE}/${baseId}/${tableId}/${encodeURIComponent(recordId)}`
+  );
+}
+
+export async function updateRecord<T>(
+  baseId: string,
+  tableId: string,
+  recordId: string,
+  fields: Partial<T>
+): Promise<AirtableRecord<T>> {
+  return airtableFetch<AirtableRecord<T>>(
+    `${AIRTABLE_API_BASE}/${baseId}/${tableId}/${encodeURIComponent(recordId)}`,
+    { method: 'PATCH', body: JSON.stringify({ fields }) }
+  );
+}
+
 export async function uploadAttachment(
   baseId: string,
   recordId: string,

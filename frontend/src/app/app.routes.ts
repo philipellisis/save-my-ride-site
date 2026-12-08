@@ -13,5 +13,9 @@ export const routes: Routes = [
     path: 'membership',
     loadComponent: () => import('./features/membership/membership.component').then((m) => m.MembershipComponent),
   },
+  {
+    path: 'pay',
+    loadComponent: () => import('./features/pay/pay.component').then((m) => m.PayComponent),
+  },
   { path: '**', redirectTo: '' },
 ];

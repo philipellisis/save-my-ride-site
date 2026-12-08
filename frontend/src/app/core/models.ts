@@ -144,3 +144,48 @@ export interface TimeSlot {
   label: string;
   dayLabel: string;
 }
+
+export interface SquareWebConfig {
+  applicationId: string;
+  locationId: string;
+  environment: 'production' | 'sandbox';
+}
+
+/** An unpaid job, as bill pay shows it: just the car and the money. */
+export interface PayableJob {
+  id: string;
+  /** First name and last initial, e.g. "Jane S." */
+  customerLabel: string;
+  vehicle: string;
+  scheduledWorkDate?: string;
+  subtotal: number;
+  tax: number;
+  total: number;
+  alreadyPaid: number;
+  balance: number;
+  paymentInProgressAtShop: boolean;
+}
+
+export interface BillLookupRequest {
+  /** Any part of a name and/or car, e.g. "jane", "civic" or "2015 honda". */
+  query: string;
+}
+
+export interface BillLookupResponse {
+  jobs: PayableJob[];
+  taxRate: number;
+  square: SquareWebConfig | null;
+}
+
+export interface PayBillRequest {
+  recordId: string;
+  expectedAmount: number;
+  cardToken: string;
+}
+
+export interface PayBillResult {
+  amountCharged: number;
+  paidInFull: boolean;
+  remaining: number;
+  receiptUrl?: string;
+}

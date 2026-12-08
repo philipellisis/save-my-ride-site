@@ -318,6 +318,70 @@ Resources:
             Path: /membership/verify
             Method: options
 
+  LookupBillFunction:
+    Type: AWS::Serverless::Function
+    Metadata:
+      BuildMethod: esbuild
+      BuildProperties:
+        Minify: true
+        Target: es2022
+        Sourcemap: false
+        EntryPoints:
+          - src/handlers/lookup-bill.ts
+    Properties:
+      CodeUri: backend/
+      Handler: lookup-bill.handler
+      Timeout: 20
+      Policies:
+        # Rate limiter counters.
+        - DynamoDBCrudPolicy:
+            TableName: !Ref AppointmentsTable
+      Events:
+        Api:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref HttpApi
+            Path: /pay/lookup
+            Method: post
+        Preflight:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref HttpApi
+            Path: /pay/lookup
+            Method: options
+
+  PayBillFunction:
+    Type: AWS::Serverless::Function
+    Metadata:
+      BuildMethod: esbuild
+      BuildProperties:
+        Minify: true
+        Target: es2022
+        Sourcemap: false
+        EntryPoints:
+          - src/handlers/pay-bill.ts
+    Properties:
+      CodeUri: backend/
+      Handler: pay-bill.handler
+      Timeout: 30
+      Policies:
+        # Rate limiter counters and the per-job payment lock.
+        - DynamoDBCrudPolicy:
+            TableName: !Ref AppointmentsTable
+      Events:
+        Api:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref HttpApi
+            Path: /pay
+            Method: post
+        Preflight:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref HttpApi
+            Path: /pay
+            Method: options
+
   # ---------- Static site hosting ----------
   SiteBucket:
     Type: AWS::S3::Bucket

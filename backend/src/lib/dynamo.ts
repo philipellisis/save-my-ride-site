@@ -5,6 +5,7 @@ import {
   PutCommand,
   QueryCommand,
   BatchWriteCommand,
+  DeleteCommand,
 } from '@aws-sdk/lib-dynamodb';
 import type { BusyInterval } from '../types/domain';
 
@@ -112,4 +113,31 @@ export async function queryFutureAppointments(days: number): Promise<BusyInterva
       end: new Date(endMs).toISOString(),
     };
   });
+}
+
+/**
+ * A short-lived named lock: true if this caller got it. Used so two payment attempts on the same job (a
+ * double click, two tabs) can't both charge. Expired locks are taken over, so a crashed Lambda can't
+ * leave one stuck. DynamoDB's TTL cleanup is lazy, so expiry is checked here rather than relied on.
+ */
+export async function acquireLock(name: string, ttlSeconds: number): Promise<boolean> {
+  const now = Math.floor(Date.now() / 1000);
+  try {
+    await client.send(
+      new PutCommand({
+        TableName: tableName(),
+        Item: { PK: `LOCK#${name}`, SK: `LOCK#${name}`, expiresAt: now + ttlSeconds },
+        ConditionExpression: 'attribute_not_exists(PK) OR expiresAt < :now',
+        ExpressionAttributeValues: { ':now': now },
+      })
+    );
+    return true;
+  } catch (err) {
+    if ((err as { name?: string }).name === 'ConditionalCheckFailedException') return false;
+    throw err;
+  }
+}
+
+export async function releaseLock(name: string): Promise<void> {
+  await client.send(new DeleteCommand({ TableName: tableName(), Key: { PK: `LOCK#${name}`, SK: `LOCK#${name}` } }));
 }
