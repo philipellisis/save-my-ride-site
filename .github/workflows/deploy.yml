@@ -1,9 +1,10 @@
 # Deploys Save My Ride (backend stack + Angular site) whenever a change to either reaches main.
 # Runs scripts/deploy.ps1, the same script used by hand, with -NoConfirm so there's no "y" prompt.
 #
-# Logs in to AWS with GitHub's OIDC token, so no AWS keys are stored in GitHub. Needs two repo secrets:
+# Logs in to AWS with GitHub's OIDC token, so no AWS keys are stored in GitHub. Needs these repo secrets:
 #   AWS_DEPLOY_ROLE_ARN   the IAM role GitHub logs in as (see "Automatic deploys" in DEPLOYMENT.md)
-#   ENV_FILE              the whole production .env file (gh secret set ENV_FILE < .env)
+#   one per .env value deploy.ps1 uses, with the same name (listed under the Deploy step below).
+#   With no .env in the checkout, deploy.ps1 reads them from the environment instead.
 name: 'Deploy'
 
 on:
@@ -57,23 +58,6 @@ jobs:
           role-to-assume: ${{ secrets.AWS_DEPLOY_ROLE_ARN }}
           aws-region: ${{ env.AWS_REGION }}
 
-      # deploy.ps1 reads its Airtable/Square/Discord settings from .env, so write it from the secret.
-      # The real secrets (the NoEcho parameters in template.yaml) are masked one by one too: GitHub only
-      # masks the secret as a whole, and sam deploy gets the values separately.
-      - name: Write .env from the ENV_FILE secret
-        env:
-          ENV_FILE: ${{ secrets.ENV_FILE }}
-        run: |
-          if [ -z "$ENV_FILE" ]; then
-            echo "::error::The ENV_FILE secret is missing. Set it with: gh secret set ENV_FILE < .env"
-            exit 1
-          fi
-          printf '%s\n' "$ENV_FILE" | tr -d '\r' > .env
-          sed -nE 's/^[[:space:]]*(AIRTABLE_API_KEY|SQUARE_ACCESS_TOKEN|DISCORD_WEBHOOK_URL)[[:space:]]*=[[:space:]]*"?([^"]*)"?[[:space:]]*$/\2/p' .env |
-            while IFS= read -r value; do
-              if [ -n "$value" ]; then echo "::add-mask::$value"; fi
-            done
-
       - name: Install dependencies
         run: |
           npm ci --prefix backend
@@ -84,6 +68,20 @@ jobs:
 
       - name: Deploy
         shell: pwsh
+        env:
+          # Required
+          AIRTABLE_API_KEY: ${{ secrets.AIRTABLE_API_KEY }}
+          AIRTABLE_AUTOWORK_BASE_ID: ${{ secrets.AIRTABLE_AUTOWORK_BASE_ID }}
+          AIRTABLE_AUTOWORK_TABLE_ID: ${{ secrets.AIRTABLE_AUTOWORK_TABLE_ID }}
+          AIRTABLE_SUBSCRIPTIONS_TABLE_ID: ${{ secrets.AIRTABLE_SUBSCRIPTIONS_TABLE_ID }}
+          SQUARE_ACCESS_TOKEN: ${{ secrets.SQUARE_ACCESS_TOKEN }}
+          SQUARE_APPLICATION_ID: ${{ secrets.SQUARE_APPLICATION_ID }}
+          SQUARE_SUBSCRIPTION_PLAN_ID: ${{ secrets.SQUARE_SUBSCRIPTION_PLAN_ID }}
+          SALES_TAX_RATE: ${{ secrets.SALES_TAX_RATE }}
+          # Optional: left empty, the template default applies (Discord: notifications off)
+          SQUARE_ENVIRONMENT: ${{ secrets.SQUARE_ENVIRONMENT }}
+          SUBSCRIPTION_SIGNUP_FEE: ${{ secrets.SUBSCRIPTION_SIGNUP_FEE }}
+          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
         run: ./scripts/deploy.ps1 -NoConfirm
 
       - name: Check the site and API answer
@@ -98,7 +96,7 @@ jobs:
           echo "### API URL: $API_URL" >> "$GITHUB_STEP_SUMMARY"
           echo "### Site: https://$CF_DOMAIN (save-my-ride.com)" >> "$GITHUB_STEP_SUMMARY"
 
-          # /schedule reads Airtable and /membership reads Square, so a wrong key in ENV_FILE shows up here.
+          # /schedule reads Airtable and /membership reads Square, so a wrong secret shows up here.
           ok=true
           check() {
             status=$(curl -s -o /dev/null -w '%{http_code}' "$2")

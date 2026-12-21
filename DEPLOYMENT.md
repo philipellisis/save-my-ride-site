@@ -150,13 +150,20 @@ It can also be run by hand: Actions tab, "Deploy", "Run workflow". After deployi
 (Airtable), `/membership` (Square) and the site all answer 200.
 
 It logs in through GitHub's OIDC identity provider in IAM (`token.actions.githubusercontent.com`) and the
-`github-actions-deploy` role, the same one the other apps use. It needs two repo secrets (Settings, Secrets and
-variables, Actions):
+`github-actions-deploy` role, the same one the other apps use. It needs these repo secrets (Settings, Secrets
+and variables, Actions):
 
 - `AWS_DEPLOY_ROLE_ARN`: that role's ARN (IAM console, Roles, `github-actions-deploy`).
-- `ENV_FILE`: the whole production `.env`. Set or update it from the repo root with
-  `gh secret set ENV_FILE < .env`. Re-run it whenever `.env` changes: otherwise the next deploy puts the
-  old values back.
+- One secret per `.env` value, with the same name: `AIRTABLE_API_KEY`, `AIRTABLE_AUTOWORK_BASE_ID`,
+  `AIRTABLE_AUTOWORK_TABLE_ID`, `AIRTABLE_SUBSCRIPTIONS_TABLE_ID`, `SQUARE_ACCESS_TOKEN`, `SQUARE_APPLICATION_ID`,
+  `SQUARE_SUBSCRIPTION_PLAN_ID`, `SALES_TAX_RATE`, and optionally `SQUARE_ENVIRONMENT`,
+  `SUBSCRIPTION_SIGNUP_FEE` and `DISCORD_WEBHOOK_URL`. The workflow passes them to `deploy.ps1` as environment
+  variables, which it reads when there's no `.env`.
+
+When you change a value in `.env`, update its secret too, or the next automatic deploy puts the old value
+back. `gh secret set -f .env` updates them all at once (it also uploads the `.env` keys the deploy doesn't use,
+which is harmless). A new template parameter needs adding in three places: `deploy.ps1`'s list, the Deploy
+step's `env:` in the workflow, and a secret.
 
 ## Notes / things to revisit later
 

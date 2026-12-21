@@ -36,14 +36,7 @@ if (-not $SkipBackend) {
   # to preserve those three, but that string stores each value backslash-quote-escaped for TOML,
   # e.g. AirtableBaseId=\"...\", and a naive regex split on that garbled the values - notably
   # feeding "AirtableApiKey=..." into AirtableBaseId. Don't reintroduce that.)
-  $envFile = Join-Path $root ".env"
-  if (-not (Test-Path $envFile)) { throw "Missing .env - needed for Airtable/Discord config" }
-  $envVars = @{}
-  Get-Content $envFile | ForEach-Object {
-    if ($_ -match '^\s*([A-Z_][A-Z0-9_]*)\s*=\s*"?([^"]*)"?\s*$') {
-      $envVars[$Matches[1]] = $Matches[2]
-    }
-  }
+
   # .env key -> template parameter. All required; the membership values match the Auto Work Portal's Settings.
   $requiredParams = [ordered]@{
     'AIRTABLE_API_KEY'                = 'AirtableApiKey'
@@ -61,9 +54,29 @@ if (-not $SkipBackend) {
     'SUBSCRIPTION_SIGNUP_FEE' = 'SubscriptionSignupFee'
   }
 
+  # Values come from .env when it exists. Without one (the GitHub Actions deploy, which gets each
+  # value from its own repo secret), they're read from environment variables of the same names.
+  $envFile = Join-Path $root ".env"
+  $envVars = @{}
+  if (Test-Path $envFile) {
+    $source = ".env"
+    Get-Content $envFile | ForEach-Object {
+      if ($_ -match '^\s*([A-Z_][A-Z0-9_]*)\s*=\s*"?([^"]*)"?\s*$') {
+        $envVars[$Matches[1]] = $Matches[2]
+      }
+    }
+  } else {
+    $source = "the environment (no .env found)"
+    foreach ($key in @($requiredParams.Keys) + @($optionalParams.Keys) + 'DISCORD_WEBHOOK_URL') {
+      $value = [Environment]::GetEnvironmentVariable($key)
+      if ($value) { $envVars[$key] = $value }
+    }
+  }
+  Write-Host "  Reading Airtable/Square/Discord settings from $source"
+
   $overrides = @()
   foreach ($key in $requiredParams.Keys) {
-    if (-not $envVars.ContainsKey($key) -or -not $envVars[$key]) { throw "$key missing/empty in .env" }
+    if (-not $envVars.ContainsKey($key) -or -not $envVars[$key]) { throw "$key missing/empty in $source" }
     $overrides += "$($requiredParams[$key])=`"$($envVars[$key])`""
   }
   foreach ($key in $optionalParams.Keys) {
@@ -74,7 +87,7 @@ if (-not $SkipBackend) {
   if ($envVars.ContainsKey('DISCORD_WEBHOOK_URL') -and $envVars['DISCORD_WEBHOOK_URL']) {
     $overrides += "DiscordWebhookUrl=`"$($envVars['DISCORD_WEBHOOK_URL'])`""
   } else {
-    Write-Host "  (DISCORD_WEBHOOK_URL not set in .env - job notifications will be disabled)" -ForegroundColor Yellow
+    Write-Host "  (DISCORD_WEBHOOK_URL not set in $source - job notifications will be disabled)" -ForegroundColor Yellow
   }
 
   Write-Host "==> sam deploy" -ForegroundColor Cyan
