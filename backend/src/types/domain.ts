@@ -88,7 +88,6 @@ export interface BookingRequestBody {
   repairKeys: string[];
   freeformDescription?: string;
   scheduledWorkDate: string; // ISO 8601 start time
-  estimate: RepairEstimate;
   /** Set when the customer verified a membership on the site; re-checked here before member pricing is recorded. */
   member?: MemberCredentials;
 }

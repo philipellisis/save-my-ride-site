@@ -268,7 +268,6 @@ export class BookingComponent implements OnInit {
         repairKeys: this.selectedRepairKeys(),
         freeformDescription: freeformDescription || undefined,
         scheduledWorkDate: this.selectedSlot()!.start.toISOString(),
-        estimate: this.estimate()!,
         member: this.member() ? { email: this.member()!.email, phone: this.member()!.phone } : undefined,
       });
       this.bookingResult.set(result);

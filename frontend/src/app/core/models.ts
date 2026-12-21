@@ -74,7 +74,6 @@ export interface BookingRequest {
   repairKeys: string[];
   freeformDescription?: string;
   scheduledWorkDate: string;
-  estimate: RepairEstimate;
   member?: MemberCredentials;
 }
 

@@ -25,3 +25,24 @@ export function hasConflict(startIso: string, durationHours: number, busyInterva
     return start < busyEnd && end > busyStart;
   });
 }
+
+/** True when a job starting at `startIso` and lasting `durationHours` falls on an open day and fits inside
+ * opening hours, in the shop's own time zone. The site offers only such slots; this re-checks them on the
+ * server so a hand-made request can't book 3am on a Sunday. */
+export function isWithinBusinessHours(startIso: string, durationHours: number, hours: BusinessHours): boolean {
+  const parts = new Intl.DateTimeFormat('en-US', {
+    timeZone: hours.timeZone,
+    weekday: 'short',
+    hour: 'numeric',
+    minute: 'numeric',
+    hourCycle: 'h23',
+  }).formatToParts(new Date(startIso));
+  const part = (type: string) => parts.find((p) => p.type === type)?.value ?? '';
+  const weekday = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].indexOf(part('weekday'));
+  const startMinutes = Number(part('hour')) * 60 + Number(part('minute'));
+  return (
+    hours.daysOpen.includes(weekday) &&
+    startMinutes >= hours.openHour * 60 &&
+    startMinutes + durationHours * 60 <= hours.closeHour * 60
+  );
+}

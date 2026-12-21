@@ -7,6 +7,8 @@ import { isWithinHourlyLimit } from '../lib/rate-limiter';
 import { isPreflight, jsonResponse, preflightResponse } from '../lib/http';
 
 const PAY_LIMIT_PER_IP_PER_HOUR = 10;
+/** Across everyone. Far more than the shop's real online payments, but it caps card testing from many IPs. */
+const PAY_LIMIT_PER_HOUR = 30;
 const LOCK_SECONDS = 120;
 
 interface PayBillBody {
@@ -39,7 +41,10 @@ export const handler: APIGatewayProxyHandlerV2 = async (event) => {
   const lockName = `bill-pay#${body.recordId}`;
   let locked = false;
   try {
-    if (!(await isWithinHourlyLimit(`bill-pay#${ip}`, PAY_LIMIT_PER_IP_PER_HOUR))) {
+    if (
+      !(await isWithinHourlyLimit(`bill-pay#${ip}`, PAY_LIMIT_PER_IP_PER_HOUR)) ||
+      !(await isWithinHourlyLimit('bill-pay', PAY_LIMIT_PER_HOUR))
+    ) {
       return jsonResponse(event, 429, { message: 'Too many payment attempts. Please try again later or call us.' });
     }
 

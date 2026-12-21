@@ -130,6 +130,16 @@ Square payment id to `Notes` and posts to Discord. Guard rails:
 - A job with a Terminal checkout in progress at the shop can't be paid online.
 - If the balance changed since the customer looked, nothing is charged and they're shown the new amount.
 
+## Abuse protection
+
+- Bookings never trust a price from the browser. `POST /bookings` looks up the quote saved when the
+  customer got their estimate (same car, services and description) and prices the job from that. If none
+  is found, it uses standard shop pricing and flags it in Notes. It also re-checks that the time is in
+  shop hours (Eastern time), at least 24 hours away and at most 60 days ahead.
+- Every endpoint that writes or charges has per-IP hourly limits. Bookings and bill payments also have an
+  overall hourly cap, and the whole API is throttled at 10 requests/second (burst 20) in `template.yaml`.
+- CloudFront adds AWS's managed security headers (HSTS, no framing, nosniff, referrer policy).
+
 ## Deploying
 
 See [DEPLOYMENT.md](DEPLOYMENT.md) for the full first-time setup (Bedrock model access, SAM

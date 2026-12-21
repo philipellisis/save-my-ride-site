@@ -125,6 +125,13 @@ Resources:
   # built-in CORS handling, so keeping it all in Lambda code keeps local dev and prod consistent.
   HttpApi:
     Type: AWS::Serverless::HttpApi
+    Properties:
+      # Overall ceiling for the whole API, on top of each Lambda's own per-visitor limits. Real traffic is a
+      # handful of requests a minute, so this only bites on a flood (which would otherwise run up Lambda,
+      # Airtable and Square calls). Over the limit, API Gateway answers 429 without invoking anything.
+      DefaultRouteSettings:
+        ThrottlingRateLimit: 10
+        ThrottlingBurstLimit: 20
 
   GetScheduleFunction:
     Type: AWS::Serverless::Function
@@ -454,6 +461,9 @@ Resources:
           CachedMethods: [GET, HEAD]
           Compress: true
           CachePolicyId: 658327ea-f89d-4fab-a63d-7e88639e58f6 # AWS managed CachingOptimized
+          # AWS managed SecurityHeadersPolicy: HSTS, X-Content-Type-Options, X-Frame-Options (no framing by
+          # other sites), Referrer-Policy and X-XSS-Protection.
+          ResponseHeadersPolicyId: 67f7725c-6f97-4210-82d7-5512b31e9d03
         CustomErrorResponses:
           - ErrorCode: 403
             ResponseCode: 200
