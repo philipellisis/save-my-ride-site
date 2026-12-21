@@ -151,3 +151,6 @@ deploy, redeploy anytime with:
 ```
 
 (`./scripts/deploy.ps1 -SkipBackend` if you only changed the Angular app.)
+
+Merging to `main` deploys automatically (`.github/workflows/deploy.yml`); see "Automatic deploys" in
+DEPLOYMENT.md for the two GitHub secrets it needs.

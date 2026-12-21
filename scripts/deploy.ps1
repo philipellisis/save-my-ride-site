@@ -5,9 +5,14 @@
 .PARAMETER SkipBackend
   Skip `sam build`/`sam deploy` and only rebuild + republish the frontend
   (useful after a pure UI change, when the backend stack hasn't changed).
+
+.PARAMETER NoConfirm
+  Deploy the backend changeset without asking "y" first. Used by the GitHub Actions deploy
+  (.github/workflows/deploy.yml), where nobody can type it.
 #>
 param(
-  [switch]$SkipBackend
+  [switch]$SkipBackend,
+  [switch]$NoConfirm
 )
 
 $ErrorActionPreference = "Stop"
@@ -76,7 +81,9 @@ if (-not $SkipBackend) {
   # --no-fail-on-empty-changeset: sam deploy otherwise exits non-zero when there's nothing new
   # to deploy at the infrastructure level, which would wrongly abort this script before it ever
   # gets to building/uploading the frontend (a legitimate, common case for a frontend-only change).
-  sam deploy --no-fail-on-empty-changeset --parameter-overrides ($overrides -join ' ')
+  $deployArgs = @('--no-fail-on-empty-changeset', '--parameter-overrides', ($overrides -join ' '))
+  if ($NoConfirm) { $deployArgs = @('--no-confirm-changeset') + $deployArgs }
+  sam deploy @deployArgs
   if ($LASTEXITCODE -ne 0) { throw "sam deploy failed" }
 }
 
@@ -118,6 +125,7 @@ if ($LASTEXITCODE -ne 0) { throw "s3 sync failed" }
 
 Write-Host "==> Invalidating CloudFront cache" -ForegroundColor Cyan
 aws cloudfront create-invalidation --distribution-id $distributionId --paths "/*" | Out-Null
+if ($LASTEXITCODE -ne 0) { throw "CloudFront invalidation failed" }
 
 Write-Host ""
 Write-Host "Deploy complete." -ForegroundColor Green

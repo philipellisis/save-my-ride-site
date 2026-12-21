@@ -141,6 +141,23 @@ or, if you only changed the Angular app and not `template.yaml`/`backend/`:
 ./scripts/deploy.ps1 -SkipBackend
 ```
 
+### Automatic deploys
+
+`.github/workflows/deploy.yml` runs `./scripts/deploy.ps1 -NoConfirm` whenever a push to `main` changes
+`backend/`, `frontend/`, `shared/`, `template.yaml`, `samconfig.toml`, `scripts/deploy.ps1` or the workflow
+itself. It always deploys both the backend and the site; a backend with no changes is skipped by `sam deploy`.
+It can also be run by hand: Actions tab, "Deploy", "Run workflow". After deploying it checks that `/schedule`
+(Airtable), `/membership` (Square) and the site all answer 200.
+
+It logs in through GitHub's OIDC identity provider in IAM (`token.actions.githubusercontent.com`) and the
+`github-actions-deploy` role, the same one the other apps use. It needs two repo secrets (Settings, Secrets and
+variables, Actions):
+
+- `AWS_DEPLOY_ROLE_ARN`: that role's ARN (IAM console, Roles, `github-actions-deploy`).
+- `ENV_FILE`: the whole production `.env`. Set or update it from the repo root with
+  `gh secret set ENV_FILE < .env`. Re-run it whenever `.env` changes: otherwise the next deploy puts the
+  old values back.
+
 ## Notes / things to revisit later
 
 - The Airtable API key is stored as a `NoEcho` CloudFormation parameter, which keeps it out of
