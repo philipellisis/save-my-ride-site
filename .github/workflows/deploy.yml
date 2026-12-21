@@ -1,0 +1,111 @@
+# Deploys Save My Ride (backend stack + Angular site) whenever a change to either reaches main.
+# Runs scripts/deploy.ps1, the same script used by hand, with -NoConfirm so there's no "y" prompt.
+#
+# Logs in to AWS with GitHub's OIDC token, so no AWS keys are stored in GitHub. Needs two repo secrets:
+#   AWS_DEPLOY_ROLE_ARN   the IAM role GitHub logs in as (see "Automatic deploys" in DEPLOYMENT.md)
+#   ENV_FILE              the whole production .env file (gh secret set ENV_FILE < .env)
+name: 'Deploy'
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - 'backend/**'
+      - 'frontend/**'
+      - 'shared/**' # synced into both backend/ and frontend/public/ at build time
+      - 'template.yaml'
+      - 'samconfig.toml'
+      - 'scripts/deploy.ps1'
+      - '.github/workflows/deploy.yml'
+  # Lets you run it by hand from the Actions tab.
+  workflow_dispatch:
+
+# Never run two deploys of the same stack at once; a newer push waits for the one in progress.
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: write # needed to request the OIDC token AWS checks
+      contents: read
+    env:
+      AWS_REGION: us-east-1 # keep in step with samconfig.toml
+      STACK_NAME: savemyride-website # keep in step with samconfig.toml and scripts/deploy.ps1
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24 # same as the Lambda runtime in template.yaml
+          cache: npm
+          cache-dependency-path: |
+            backend/package-lock.json
+            frontend/package-lock.json
+
+      - uses: aws-actions/setup-sam@v2
+        with:
+          use-installer: true
+
+      - name: Log in to AWS
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ secrets.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      # deploy.ps1 reads its Airtable/Square/Discord settings from .env, so write it from the secret.
+      # The real secrets (the NoEcho parameters in template.yaml) are masked one by one too: GitHub only
+      # masks the secret as a whole, and sam deploy gets the values separately.
+      - name: Write .env from the ENV_FILE secret
+        env:
+          ENV_FILE: ${{ secrets.ENV_FILE }}
+        run: |
+          if [ -z "$ENV_FILE" ]; then
+            echo "::error::The ENV_FILE secret is missing. Set it with: gh secret set ENV_FILE < .env"
+            exit 1
+          fi
+          printf '%s\n' "$ENV_FILE" | tr -d '\r' > .env
+          sed -nE 's/^[[:space:]]*(AIRTABLE_API_KEY|SQUARE_ACCESS_TOKEN|DISCORD_WEBHOOK_URL)[[:space:]]*=[[:space:]]*"?([^"]*)"?[[:space:]]*$/\2/p' .env |
+            while IFS= read -r value; do
+              if [ -n "$value" ]; then echo "::add-mask::$value"; fi
+            done
+
+      - name: Install dependencies
+        run: |
+          npm ci --prefix backend
+          npm ci --prefix frontend
+
+      - name: Typecheck backend
+        run: npm --prefix backend run typecheck
+
+      - name: Deploy
+        shell: pwsh
+        run: ./scripts/deploy.ps1 -NoConfirm
+
+      - name: Check the site and API answer
+        run: |
+          outputs() {
+            aws cloudformation describe-stacks --stack-name "$STACK_NAME" \
+              --query "Stacks[0].Outputs[?OutputKey=='$1'].OutputValue" --output text
+          }
+          API_URL=$(outputs ApiUrl)
+          CF_DOMAIN=$(outputs CloudFrontDomainName)
+          echo "API URL: $API_URL"
+          echo "### API URL: $API_URL" >> "$GITHUB_STEP_SUMMARY"
+          echo "### Site: https://$CF_DOMAIN (save-my-ride.com)" >> "$GITHUB_STEP_SUMMARY"
+
+          # /schedule reads Airtable and /membership reads Square, so a wrong key in ENV_FILE shows up here.
+          ok=true
+          check() {
+            status=$(curl -s -o /dev/null -w '%{http_code}' "$2")
+            if [ "$status" = "200" ]; then echo "PASS  $1: 200"
+            else echo "::error::$1 answered $status (expected 200)"; ok=false; fi
+          }
+          check "GET /schedule" "$API_URL/schedule"
+          check "GET /membership" "$API_URL/membership"
+          check "the site" "https://$CF_DOMAIN/"
+          $ok
